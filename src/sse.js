@@ -16,7 +16,7 @@ export class StreamEventTooLongError extends Error {
   }
 }
 
-export function createLineParser({ maxLineChars, onLine }) {
+export function createLineParser({ maxLineChars, onLine, checkDeadline = () => {} }) {
   let buffer = '';
   let skipLF = false;
   let stopped = false;
@@ -28,6 +28,7 @@ export function createLineParser({ maxLineChars, onLine }) {
       skipLF = false;
     }
     while (start < text.length && !stopped) {
+      checkDeadline();
       let end = start;
       while (end < text.length && text[end] !== '\r' && text[end] !== '\n') end++;
       if (buffer.length + end - start > maxLineChars) throw new StreamLineTooLongError(maxLineChars);
@@ -45,6 +46,7 @@ export function createLineParser({ maxLineChars, onLine }) {
   }
 
   function finish(flushTrailing = false) {
+    checkDeadline();
     if (!stopped && flushTrailing && buffer.length) onLine(buffer);
     buffer = '';
     stopped = true;
@@ -53,11 +55,12 @@ export function createLineParser({ maxLineChars, onLine }) {
   return { push, finish };
 }
 
-export function createSseParser({ maxLineChars, maxEventChars, onData }) {
+export function createSseParser({ maxLineChars, maxEventChars, onData, checkDeadline }) {
   let data = '';
   let hasData = false;
   const lines = createLineParser({
     maxLineChars,
+    checkDeadline,
     onLine(line) {
       if (line === '') {
         if (!hasData) return;

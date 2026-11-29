@@ -1,8 +1,11 @@
 import { reliableRequest, HttpError, RequestTimeoutError } from './index.js';
 import { createLineParser, createSseParser } from './sse.js';
+import { parseEndpoint, isLoopback } from './endpoint.js';
+import { openAiEvent, ollamaEvent } from './stream-events.js';
 import { isRetryableStatus, defaultShouldRetryError, retryDelayMs, pause, abortError, discardResponse } from './retry.js';
 
 export { StreamLineTooLongError, StreamEventTooLongError } from './sse.js';
+export { InvalidStreamEventError } from './stream-events.js';
 
 export class StreamInterruptedError extends Error {
   constructor(message = 'The model stream ended before completion') {
@@ -24,11 +27,15 @@ const DEFAULT_MAX_LINE_CHARS = 262_144;
 const HARD_MAX_LINE_CHARS = 4_194_304;
 const MAX_DECODE_CHUNK_BYTES = 16 * 1024;
 
-function isLoopback(url) {
-  return url.hostname === 'localhost' || url.hostname === '[::1]' || /^127\./.test(url.hostname);
+export class StreamRedirectError extends Error {
+  constructor() {
+    super('HTTP redirects are not supported for model streams');
+    this.name = 'StreamRedirectError';
+    this.code = 'STREAM_REDIRECT';
+  }
 }
 
-async function readStream(response, protocol, signal, emit, maxLineChars, maxEventChars, markNetworkError) {
+async function readStream(response, protocol, signal, emit, maxLineChars, maxEventChars, markNetworkError, checkDeadline) {
   if (!response.body) throw new StreamInterruptedError('The response has no stream');
   const reader = response.body.getReader();
   const abort = () => { reader.cancel().catch(() => {}); };
@@ -36,56 +43,49 @@ async function readStream(response, protocol, signal, emit, maxLineChars, maxEve
   let complete = false;
   let finishReason = null;
   const decoder = new TextDecoder();
-  const line = (raw) => {
-    if (protocol === 'openai') {
-      const data = raw.trim();
-      if (data === '[DONE]') { complete = true; return false; }
-      if (!data) return;
-      let event;
-      try { event = JSON.parse(data); }
-      catch { throw new Error('Invalid OpenAI-compatible stream event'); }
-      if (!event || typeof event !== 'object' || Array.isArray(event)) throw new Error('Invalid OpenAI-compatible stream event');
-      if (event.error) throw new Error(event.error.message || 'Model stream error');
-      const choice = event.choices?.[0];
-      if (choice?.delta?.tool_calls?.length || choice?.delta?.function_call || choice?.finish_reason === 'tool_calls' || choice?.finish_reason === 'function_call') throw new UnsupportedModelOutputError();
-      if (typeof choice?.finish_reason === 'string') finishReason = choice.finish_reason;
-      const content = choice?.delta?.content;
-      if (typeof content === 'string' && content) emit(content);
-    } else {
-      const text = raw.trim();
-      if (!text) return;
-      let event;
-      try { event = JSON.parse(text); }
-      catch { throw new Error('Invalid Ollama stream event'); }
-      if (!event || typeof event !== 'object' || Array.isArray(event)) throw new Error('Invalid Ollama stream event');
-      if (event.error) throw new Error(String(event.error));
-      if (event.message?.tool_calls?.length) throw new UnsupportedModelOutputError();
-      if (typeof event.done_reason === 'string') finishReason = event.done_reason;
-      const content = event.message?.content;
-      if (typeof content === 'string' && content) emit(content);
-      if (event.done === true) { complete = true; return false; }
+  const line = raw => {
+    checkDeadline();
+    const text = raw.trim();
+    if (!text) return;
+    if (protocol === 'openai' && text === '[DONE]') {
+      complete = true;
+      return false;
+    }
+    const event = protocol === 'openai' ? openAiEvent(text) : ollamaEvent(text);
+    checkDeadline();
+    if (event.toolOutput) throw new UnsupportedModelOutputError();
+    if (typeof event.finishReason === 'string') finishReason = event.finishReason;
+    if (event.content) emit(event.content);
+    checkDeadline();
+    if (event.complete) {
+      complete = true;
+      return false;
     }
   };
   const parser = protocol === 'openai'
-    ? createSseParser({ maxLineChars, maxEventChars, onData: line })
-    : createLineParser({ maxLineChars, onLine: line });
+    ? createSseParser({ maxLineChars, maxEventChars, onData: line, checkDeadline })
+    : createLineParser({ maxLineChars, onLine: line, checkDeadline });
   try {
     while (!complete) {
+      checkDeadline();
       let chunk;
       try { chunk = await reader.read(); }
       catch (error) { markNetworkError('read'); throw error; }
       const { value, done } = chunk;
       if (signal.aborted) throw abortError();
+      checkDeadline();
       if (done) {
         parser.push(decoder.decode());
         parser.finish(protocol === 'ollama');
         break;
       }
       for (let start = 0; start < value.byteLength && !complete; start += MAX_DECODE_CHUNK_BYTES) {
+        checkDeadline();
         const bytes = value.subarray(start, start + MAX_DECODE_CHUNK_BYTES);
         parser.push(decoder.decode(bytes, { stream: true }));
       }
     }
+    checkDeadline();
     if (!complete) throw new StreamInterruptedError();
     return finishReason;
   } finally {
@@ -131,7 +131,8 @@ export async function streamLocalChat({
   }
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
   if (typeof shouldRetryError !== 'function') throw new TypeError('shouldRetryError must be a function');
-  const base = new URL(endpoint);
+  const base = parseEndpoint(endpoint);
+  if (typeof allowRemoteRetries !== 'boolean') throw new TypeError('allowRemoteRetries must be a boolean');
   if (retries > 0 && !isLoopback(base) && !allowRemoteRetries) {
     throw new Error('Retries for remote servers require allowRemoteRetries: true');
   }
@@ -154,16 +155,19 @@ export async function streamLocalChat({
   const started = performance.now();
   const remainingMs = () => timeoutMs - (performance.now() - started);
   const checkDeadline = () => {
-    if (expired || remainingMs() <= 0) throw new RequestTimeoutError(timeoutMs);
+    if (expired || remainingMs() <= 0) {
+      expired = true;
+      controller.abort();
+      throw new RequestTimeoutError(timeoutMs);
+    }
     if (controller.signal.aborted) throw abortError();
   };
   let partial = false;
   let attempts = 0;
   let callbackFailed = false;
   const emit = event => {
-    if (!controller.signal.aborted) {
-      try { onEvent(event); } catch (error) { callbackFailed = true; throw error; }
-    }
+    checkDeadline();
+    try { onEvent(event); } catch (error) { callbackFailed = true; throw error; }
   };
   try {
     for (let attempt = 1; attempt <= retries + 1; attempt++) {
@@ -176,16 +180,23 @@ export async function streamLocalChat({
         checkDeadline();
         const remaining = Math.max(1, Math.ceil(remainingMs()));
         const finishReason = await reliableRequest(url, {
-          method: 'POST', body, headers: requestHeaders, retries: 0,
+          method: 'POST', body, headers: requestHeaders, retries: 0, redirect: 'error',
           timeoutMs: remaining, signal: controller.signal,
           fetchImpl: async (...args) => {
-            try { return await fetchImpl(...args); }
+            let response;
+            try { response = await fetchImpl(...args); }
             catch (error) { networkPhase = 'fetch'; throw error; }
+            if (response.redirected || response.type === 'opaqueredirect' ||
+                (response.status >= 300 && response.status < 400)) {
+              discardResponse(response);
+              throw new StreamRedirectError();
+            }
+            return response;
           },
           consume: (response, readSignal) => readStream(response, protocol, readSignal, text => {
             partial = true;
             emit({ type: 'delta', attempt, text });
-          }, maxLineChars, maxEventChars, phase => { networkPhase = phase; }),
+          }, maxLineChars, maxEventChars, phase => { networkPhase = phase; }, checkDeadline),
         });
         checkDeadline();
         const completion = finishReason === null ? {} : { finishReason };
