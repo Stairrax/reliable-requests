@@ -12,7 +12,7 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 - [x] Browser demo with simulated failures
 - [x] Real TCP fault injector with an automated fake-Ollama test and optional live-Ollama command
 - [x] Optional no-telemetry stream metrics
-- [x] GPL-3.0-only license and contributor guidance
+- [x] MIT license and contributor guidance
 
 ## Before v0.1.0
 

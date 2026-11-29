@@ -4,7 +4,7 @@
 
 [![Node tests](https://github.com/Stairrax/reliable-requests/actions/workflows/test.yml/badge.svg?branch=main) ](https://github.com/Stairrax/reliable-requests/actions/workflows/test.yml)
 ![Node 18+](https://img.shields.io/badge/Node.js-18%2B-3cba83)
-[![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-8bc4ef)](../LICENSE)
+[![MIT](https://img.shields.io/badge/license-MIT-8bc4ef)](../LICENSE)
 
 **Recover from interrupted local AI streams without mixing two different answers.**
 
@@ -83,7 +83,7 @@ A restart runs the model again and may produce different text. Local inference u
 
 It gives one deadline to the whole operation: attempts, pauses before retries, and response reading **when you provide a `consume` function**. It uses `AbortSignal` for cancellation and retries only `GET` and `HEAD` by default.
 
-This is an early, unpublished project. Install it from a checkout while the API and license are being decided.
+This is an early, unpublished project. Install it from a checkout while the API is being refined.
 
 ## Try it
 
@@ -288,11 +288,8 @@ Node 18 and 22 are tested in CI. Real installed models and different browsers st
 
 ## License
 
-Copyright (C) 2026 Stairrax.
+Copyright (c) 2026 Stairrax.
 
-This project uses the GNU General Public License version 3 only (SPDX: GPL-3.0-only). See the complete terms in [LICENSE](LICENSE).
+This project uses the MIT License (SPDX: MIT). See the complete terms in [LICENSE](../LICENSE).
 
-You may use, modify, and redistribute the code under GPL-3.0-only without asking the author individually, provided that you comply with the license. For different licensing terms, including commercial agreements, please [contact the maintainer via GitHub Issues](https://github.com/Stairrax/reliable-requests/issues) and describe your intended use. Other terms require a separate written agreement; reaching out does not by itself grant permission.
-
-The code was independently written: no implementation was copied from helper-with-conspects. This is an unpublished draft; the package is still marked private.
-
+You may use, modify, and distribute the code, including in commercial and closed-source applications, provided you preserve the copyright and permission notices required by the license. The software is provided without warranty.
