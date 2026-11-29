@@ -29,4 +29,4 @@ Do not commit API keys, private prompts, internal endpoints, or identifying info
 
 ## Licensing contributions
 
-Contributions to this repository are proposed under [GPL-3.0-only](LICENSE). You must have the rights needed to contribute any submitted code; disclose the origin and license of third-party material. The maintainer may separately negotiate different licenses for code they own, but third-party contributions are **not** automatically covered by such agreements. Contact contributors for any required additional permissions.
+Contributions to this repository are proposed under the [MIT License](LICENSE). You must have the rights needed to contribute any submitted code; disclose the origin and license of third-party material and preserve any required notices.

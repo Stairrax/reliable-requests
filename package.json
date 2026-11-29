@@ -14,6 +14,6 @@
     "test:ollama:recovery": "node examples/verify-ollama-recovery.mjs",
     "test:ollama:stress": "node examples/verify-ollama-stress.mjs"
   },
-  "license": "GPL-3.0-only",
+  "license": "MIT",
   "description": "Resilient local-model text streams with explicit reset on retry"
 }

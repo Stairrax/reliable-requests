@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/Stairrax/reliable-requests/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Stairrax/reliable-requests/actions/workflows/test.yml)
 [![Browser demo](https://github.com/Stairrax/reliable-requests/actions/workflows/browser.yml/badge.svg?branch=main)](https://github.com/Stairrax/reliable-requests/actions/workflows/browser.yml)
-[![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **Small JavaScript helpers for reliable HTTP requests and interrupted local AI streams.** Runs in modern browsers and Node.js 18+, with no runtime dependencies.
 
@@ -70,4 +70,4 @@ Also included: `reliableRequest` for regular fetch calls and `createStreamMetric
 
 ## License
 
-[GPL-3.0-only](LICENSE) © 2026 Stairrax. You may use the code under GPL-3.0-only without asking first, provided you meet its terms. For **alternative licensing or collaboration**, [contact the maintainer through GitHub Issues](https://github.com/Stairrax/reliable-requests/issues); other terms require a separate written agreement.
+[MIT](LICENSE) © 2026 Stairrax. You may use, modify, and distribute this code, including in commercial and closed-source applications, provided you preserve the copyright and permission notices required by the license. The software is provided without warranty.
