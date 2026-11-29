@@ -55,7 +55,7 @@ try {
   process.stdout.write(execFileSync(process.execPath, ['package-runtime.mjs'], { cwd: consumer, encoding: 'utf8', timeout: 30_000 }));
   const invalidFiles = new Map();
   for (const [name, source, code] of invalidCases) {
-    const file = path.join(consumer, name + '.mts');
+    const file = path.join(consumer, name + '.mts').split(path.sep).join('/');
     await writeFile(file, source);
     invalidFiles.set(file, code);
   }
