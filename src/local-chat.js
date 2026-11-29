@@ -136,7 +136,13 @@ async function readStream(response, {
       const { value, done } = chunk;
 
       if (done) {
-        parser.push(decode());
+        let trailing;
+        try {
+          trailing = decoder.decode();
+        } catch {
+          throw new StreamInterruptedError('The model stream ended in an incomplete UTF-8 character');
+        }
+        parser.push(trailing);
         parser.finish(protocol === 'ollama');
         break;
       }
