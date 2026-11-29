@@ -1,0 +1,127 @@
+export type ModelProtocol = 'openai' | 'ollama';
+
+export interface RetryContext {
+  attempt: number;
+  method: string;
+  phase: 'fetch' | 'read';
+}
+
+export type RetryPredicate = (error: unknown, context: RetryContext) => boolean;
+export type FetchImplementation = (input: string | URL, init?: RequestInit) => Promise<Response>;
+
+export interface RequestOptions extends RequestInit {
+  timeoutMs?: number;
+  retries?: number;
+  fetchImpl?: FetchImplementation;
+  shouldRetryError?: RetryPredicate;
+}
+
+export interface ConsumingRequestOptions<T> extends RequestOptions {
+  consume: (response: Response, signal: AbortSignal) => T | PromiseLike<T>;
+}
+
+export function reliableRequest<T>(input: string | URL, options: ConsumingRequestOptions<T>): Promise<T>;
+export function reliableRequest(input: string | URL, options?: RequestOptions & { consume?: undefined }): Promise<Response>;
+
+export type StreamEvent =
+  | { type: 'attempt'; attempt: number }
+  | { type: 'delta'; attempt: number; text: string }
+  | { type: 'retry'; attempt: number; error: unknown; partial: boolean; delayMs: number }
+  | { type: 'reset'; attempt: number }
+  | { type: 'done'; attempt: number; finishReason?: string };
+
+export interface ChatMessage {
+  role: string;
+  content: string;
+}
+
+export interface StreamLocalChatOptions {
+  endpoint: string | URL;
+  protocol?: ModelProtocol;
+  model: string;
+  messages: ChatMessage[];
+  timeoutMs?: number;
+  retries?: number;
+  signal?: AbortSignal;
+  onEvent: (event: StreamEvent) => void;
+  headers?: HeadersInit;
+  fetchImpl?: FetchImplementation;
+  shouldRetryError?: RetryPredicate;
+  allowRemoteRetries?: boolean;
+  maxLineChars?: number;
+  maxEventChars?: number;
+}
+
+export interface StreamResult {
+  attempts: number;
+  finishReason?: string;
+}
+
+export function streamLocalChat(options: StreamLocalChatOptions): Promise<StreamResult>;
+
+export interface StreamMetricsSnapshot {
+  readonly attempts: number;
+  readonly retries: number;
+  readonly resets: number;
+  readonly deltaEvents: number;
+  readonly receivedCharacters: number;
+  readonly visibleCharacters: number;
+  readonly timeToFirstDeltaMs: number | null;
+  readonly completed: boolean;
+  readonly elapsedMs: number;
+}
+
+export interface StreamMetrics {
+  record(event: StreamEvent): void;
+  finish(): void;
+  snapshot(): StreamMetricsSnapshot;
+}
+
+export function createStreamMetrics(options?: { now?: () => number }): StreamMetrics;
+
+export class RequestTimeoutError extends Error {
+  constructor(timeoutMs: number, message?: string);
+  code: 'REQUEST_TIMEOUT';
+  timeoutMs: number;
+}
+
+export class HttpError extends Error {
+  constructor(response: Response, attempts: number);
+  code: 'HTTP_ERROR';
+  status: number;
+  response: Response;
+  attempts: number;
+}
+
+export class StreamInterruptedError extends Error {
+  constructor(message?: string);
+  code: 'STREAM_INTERRUPTED';
+}
+
+export class ModelRedirectError extends Error {
+  constructor();
+  code: 'MODEL_REDIRECT';
+}
+
+export class UnsupportedModelOutputError extends Error {
+  constructor();
+  code: 'UNSUPPORTED_MODEL_OUTPUT';
+}
+
+export class InvalidStreamEventError extends Error {
+  constructor(protocol: ModelProtocol, field?: string);
+  code: 'INVALID_STREAM_EVENT';
+  field: string | undefined;
+}
+
+export class StreamLineTooLongError extends Error {
+  constructor(maxLineChars: number);
+  code: 'STREAM_LINE_TOO_LONG';
+  maxLineChars: number;
+}
+
+export class StreamEventTooLongError extends Error {
+  constructor(maxEventChars: number);
+  code: 'STREAM_EVENT_TOO_LONG';
+  maxEventChars: number;
+}

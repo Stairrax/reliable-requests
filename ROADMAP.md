@@ -14,7 +14,7 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 - [x] Optional no-telemetry stream metrics
 - [x] MIT license and contributor guidance
 
-## Before v0.1.0
+## Live validation and remaining work
 
 - [x] Verify Ollama with Qwen 2.5 0.5B using the smoke test and forced-disconnect command (Windows; other models and platforms remain to be checked)
 - [x] Verify a normal streamed response with llama.cpp build 12212 and Qwen 2.5 0.5B on Windows
@@ -28,6 +28,15 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 - [ ] Get feedback from outside developers
 - [ ] Review package metadata and third-party license handling
 - [ ] Get explicit maintainer approval before releasing or publishing
+
+## Preparing v0.2.0
+
+- [x] Separate public package entry without reorganizing runtime modules
+- [x] TypeScript declarations and valid/invalid consumer checks
+- [x] Explicit package contents, ESM exports, and repository metadata
+- [x] Install and exercise the actual npm archive in CI
+- [x] Keep v0.1.0 under GPL-3.0-only; current source is MIT
+- [ ] Review the release PR and publish v0.2.0 to npm
 
 ## Possible next improvements
 

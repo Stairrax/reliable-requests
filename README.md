@@ -22,7 +22,8 @@ Clone the repository and switch to the project directory:
 ```bash
 git clone https://github.com/Stairrax/reliable-requests.git
 cd reliable-requests
-npm test
+npm ci
+npm run check
 npm run demo
 ```
 
@@ -39,16 +40,30 @@ The second command deliberately breaks one **local** Ollama connection, then che
 
 ## Use in JavaScript
 
-This is **source code, not a published npm package**. Import it from your checkout:
+Version **0.2.0 is being prepared for npm**. Until publication, create an installable archive from this branch:
+
+```bash
+npm ci
+npm run check
+npm pack
+```
+
+In a separate application, install that archive:
+
+```bash
+npm install /path/to/reliable-requests-0.2.0.tgz
+```
+
+The package is ESM-only. Use an ES module (`.mjs` or a project with `"type": "module"`):
 
 ```js
-import { streamLocalChat } from './src/local-chat.js';
+import { streamLocalChat } from 'reliable-requests';
 
 let answer = '';
 await streamLocalChat({
   endpoint: 'http://127.0.0.1:11434',
   protocol: 'ollama',
-  model: 'qwen2.5:0.5b', // Replace with your installed model
+  model: 'qwen2.5:0.5b',
   messages: [{ role: 'user', content: 'Hello!' }],
   onEvent(event) {
     if (event.type === 'reset') answer = '';
@@ -58,10 +73,17 @@ await streamLocalChat({
 });
 ```
 
-Also included: `reliableRequest` for regular fetch calls and `createStreamMetrics` for local diagnostics.
+Also included: `reliableRequest` for regular fetch calls and `createStreamMetrics` for local diagnostics. All public functions and errors are exported from `reliable-requests`; imports into `src/` are not supported by the package.
+
+For LM Studio, use `protocol: 'openai'`, `endpoint: 'http://127.0.0.1:1234/v1'`, and your installed model's identifier. Browser applications also need the local server to allow their origin through CORS. Use a bundler or an import map for browser package imports.
+
+To cancel, pass an `AbortController`'s `signal` and call `controller.abort()`. The promise rejects with `AbortError`. Keep the `reset` handler: a retry starts a new answer.
+
+TypeScript declarations ship with the package; no TypeScript runtime or compilation of this library is needed. Consumer projects need Fetch API types, usually `"lib": ["ES2022", "DOM", "DOM.Iterable"]` in their TypeScript configuration.
 
 ## Documentation
 
+- [Changes in 0.2.0](CHANGELOG.md) · [Release checklist](docs/RELEASING.md)
 - [Detailed usage, API, and PowerShell instructions](docs/USAGE.md)
 - [Live model checks: Ollama and LM Studio, 2026-11-29](docs/LIVE_TESTS_2026-11-29.md)
 - [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)

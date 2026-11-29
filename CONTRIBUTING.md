@@ -7,7 +7,7 @@ Thanks for helping make local AI integrations more reliable.
 The project supports modern browsers and Node.js 18+. It has no runtime dependencies.
 
 1. Fork the repository and create a focused branch.
-2. Run `npm test` before opening a pull request. No model is required.
+2. Run `npm ci` and `npm run check` before opening a pull request. This runs the runtime tests, installs the packed archive into a temporary consumer project, and verifies its runtime and TypeScript API. No model is required.
 3. Run `npm run demo` and visit http://127.0.0.1:4173 for an interactive simulated stream failure.
 4. If you use Ollama, LM Studio, or llama.cpp, follow the optional live smoke-test instructions in README.
 5. Propose small changes with a clear English commit subject and regression tests.

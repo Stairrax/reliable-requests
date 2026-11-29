@@ -19,6 +19,10 @@ try {
   page.on('pageerror', error => errors.push(error.message));
 
   await page.goto(url, { waitUntil: 'load' });
+  const publicExports = await page.evaluate(async () => Object.keys(await import('/index.js')));
+  assert.ok(publicExports.includes('streamLocalChat'));
+  assert.ok(publicExports.includes('reliableRequest'));
+  assert.ok(publicExports.includes('createStreamMetrics'));
   assert.equal(await page.title(), 'Reliable Requests — Stream Lab');
   assert.equal(await page.locator('#liveConfig').isHidden(), true);
 
