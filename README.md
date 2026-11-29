@@ -63,9 +63,10 @@ Also included: `reliableRequest` for regular fetch calls and `createStreamMetric
 ## Documentation
 
 - [Detailed usage, API, and PowerShell instructions](docs/USAGE.md)
+- [Live model checks: Ollama and LM Studio, 2026-11-29](docs/LIVE_TESTS_2026-11-29.md)
 - [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-**Status:** early open-source implementation. Automated tests cover Node.js 18/22 and simulated demo flows in Chromium, Firefox, and WebKit. A Windows user verified live Qwen 2.5 0.5B responses, Stop, and recovery from a deliberately cut TCP connection, plus a normal streamed llama.cpp response with Qwen 2.5 0.5B. Live llama.cpp interruption recovery, LM Studio, live cross-browser inference, other models, and very long responses still need testing.
+**Status:** early open-source implementation. Automated tests cover Node.js 18/22 and simulated demo flows in Chromium, Firefox, and WebKit. A Windows user verified live Qwen 2.5 0.5B responses, Stop, and recovery from a deliberately cut TCP connection, plus a normal streamed llama.cpp response with Qwen 2.5 0.5B. On 2026-11-29, manual Windows checks also confirmed LM Studio text streaming with `qwen2.5-7b-instruct-uncensored` in Node.js, plus browser Stop and a subsequent completed request; see the [run record and its limits](docs/LIVE_TESTS_2026-11-29.md). Live interruption recovery with LM Studio and llama.cpp, live cross-browser inference, other models, and very long responses still need testing.
 
 ## License
 
