@@ -101,6 +101,7 @@ try {
   assert.equal(sourceCalls, 1);
   assert.equal(targetCalls, 0);
   await page.locator('input[name="mode"][value="live"]').check();
+  await page.locator('#protocol').selectOption('openai');
   await page.locator('#endpoint').fill(url + '/completion-test');
   await page.locator('#model').fill('synthetic');
   for (const [reason, expectedStatus] of [
