@@ -1,6 +1,6 @@
 {
   "name": "reliable-requests",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,8 +12,36 @@
     "demo": "node examples/demo/server.mjs",
     "test:browser": "node scripts/browser-smoke.mjs",
     "test:ollama:recovery": "node examples/verify-ollama-recovery.mjs",
-    "test:ollama:stress": "node examples/verify-ollama-stress.mjs"
+    "test:ollama:stress": "node examples/verify-ollama-stress.mjs",
+    "test:package": "node scripts/verify-package.mjs",
+    "check": "npm test && npm run test:package"
   },
   "license": "MIT",
-  "description": "Resilient local-model text streams with explicit reset on retry"
+  "description": "Resilient local-model text streams with explicit reset on retry",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "src/",
+    "docs/USAGE.md",
+    "CHANGELOG.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Stairrax/reliable-requests.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stairrax/reliable-requests/issues"
+  },
+  "homepage": "https://github.com/Stairrax/reliable-requests#readme",
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
 }
