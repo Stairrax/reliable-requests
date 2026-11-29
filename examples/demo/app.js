@@ -131,8 +131,16 @@ async function run() {
           addEvent('Discarded partial text before attempt ' + event.attempt, 'reset');
         }
         if (event.type === 'done') {
-          status('Completed', 'success');
-          addEvent('Response completed', 'done');
+          if (event.finishReason === 'length') {
+            status('Output limit reached', 'warning');
+            addEvent('Response truncated by the model output limit. Partial text was kept.', 'warning');
+          } else if (event.finishReason === 'content_filter') {
+            status('Response filtered', 'warning');
+            addEvent('The model filtered the response. Any received text was kept.', 'warning');
+          } else {
+            status('Completed', 'success');
+            addEvent('Response completed', 'done');
+          }
         }
         showMetrics(metrics);
       },
@@ -154,3 +162,4 @@ async function run() {
 }
 startButton.addEventListener('click', run);
 stopButton.addEventListener('click', () => controller?.abort());
+

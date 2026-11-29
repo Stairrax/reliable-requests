@@ -1,7 +1,7 @@
 import { reliableRequest, HttpError, RequestTimeoutError } from './index.js';
 import { createLineParser, createSseParser } from './sse.js';
 import { parseEndpoint, isLoopback } from './endpoint.js';
-import { parseEvent, openaiChoice, ollamaMessage } from './stream-events.js';
+import { parseEvent, openaiChoice, ollamaMessage, InvalidStreamEventError } from './stream-events.js';
 import {
   isRetryableStatus,
   defaultShouldRetryError,
@@ -91,7 +91,14 @@ async function readStream(response, {
   const cancelReader = () => { reader.cancel().catch(() => {}); };
   signal.addEventListener('abort', cancelReader, { once: true });
 
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const decode = (bytes, options) => {
+    try {
+      return decoder.decode(bytes, options);
+    } catch {
+      throw new InvalidStreamEventError(protocol, 'UTF-8');
+    }
+  };
   const readEvent = protocol === 'openai' ? readOpenAIEvent : readOllamaEvent;
   let complete = false;
   let finishReason = null;
@@ -129,7 +136,7 @@ async function readStream(response, {
       const { value, done } = chunk;
 
       if (done) {
-        parser.push(decoder.decode());
+        parser.push(decode());
         parser.finish(protocol === 'ollama');
         break;
       }
@@ -137,7 +144,7 @@ async function readStream(response, {
       for (let offset = 0; offset < value.byteLength && !complete; offset += MAX_DECODE_CHUNK_BYTES) {
         checkDeadline();
         const bytes = value.subarray(offset, offset + MAX_DECODE_CHUNK_BYTES);
-        parser.push(decoder.decode(bytes, { stream: true }));
+        parser.push(decode(bytes, { stream: true }));
       }
     }
 
@@ -327,3 +334,4 @@ export async function streamLocalChat({
     controller.abort();
   }
 }
+
