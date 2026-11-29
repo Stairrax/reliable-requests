@@ -1,7 +1,17 @@
 import { reliableRequest, HttpError, RequestTimeoutError } from './index.js';
 import { createLineParser, createSseParser } from './sse.js';
-import { isRetryableStatus, defaultShouldRetryError, retryDelayMs, pause, abortError, discardResponse } from './retry.js';
+import { parseEndpoint, isLoopback } from './endpoint.js';
+import { parseEvent, openaiChoice, ollamaMessage } from './stream-events.js';
+import {
+  isRetryableStatus,
+  defaultShouldRetryError,
+  retryDelayMs,
+  pause,
+  abortError,
+  discardResponse,
+} from './retry.js';
 
+export { InvalidStreamEventError } from './stream-events.js';
 export { StreamLineTooLongError, StreamEventTooLongError } from './sse.js';
 
 export class StreamInterruptedError extends Error {
@@ -9,6 +19,14 @@ export class StreamInterruptedError extends Error {
     super(message);
     this.name = 'StreamInterruptedError';
     this.code = 'STREAM_INTERRUPTED';
+  }
+}
+
+export class ModelRedirectError extends Error {
+  constructor() {
+    super('Model endpoint redirects are not supported');
+    this.name = 'ModelRedirectError';
+    this.code = 'MODEL_REDIRECT';
   }
 }
 
@@ -24,75 +42,125 @@ const DEFAULT_MAX_LINE_CHARS = 262_144;
 const HARD_MAX_LINE_CHARS = 4_194_304;
 const MAX_DECODE_CHUNK_BYTES = 16 * 1024;
 
-function isLoopback(url) {
-  return url.hostname === 'localhost' || url.hostname === '[::1]' || /^127\./.test(url.hostname);
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const TOOL_FINISH_REASONS = new Set(['tool_calls', 'function_call']);
+
+function isRedirect(response) {
+  return response.redirected ||
+    response.type === 'opaqueredirect' ||
+    REDIRECT_STATUSES.has(response.status);
 }
 
-async function readStream(response, protocol, signal, emit, maxLineChars, maxEventChars, markNetworkError) {
+function readOpenAIEvent(text) {
+  if (text === '[DONE]') return { done: true };
+
+  const choice = openaiChoice(parseEvent(text, 'openai'));
+  const delta = choice?.delta;
+  if (delta?.tool_calls?.length || delta?.function_call ||
+      TOOL_FINISH_REASONS.has(choice?.finish_reason)) {
+    throw new UnsupportedModelOutputError();
+  }
+
+  return { content: delta?.content, finishReason: choice?.finish_reason };
+}
+
+function readOllamaEvent(text) {
+  const event = parseEvent(text, 'ollama');
+  const message = ollamaMessage(event);
+  if (message?.tool_calls?.length) throw new UnsupportedModelOutputError();
+
+  return {
+    content: message?.content,
+    finishReason: event.done_reason,
+    done: event.done === true,
+  };
+}
+
+async function readStream(response, {
+  protocol,
+  signal,
+  onText,
+  maxLineChars,
+  maxEventChars,
+  markNetworkError,
+  checkDeadline,
+}) {
   if (!response.body) throw new StreamInterruptedError('The response has no stream');
+
   const reader = response.body.getReader();
-  const abort = () => { reader.cancel().catch(() => {}); };
-  signal.addEventListener('abort', abort, { once: true });
+  const cancelReader = () => { reader.cancel().catch(() => {}); };
+  signal.addEventListener('abort', cancelReader, { once: true });
+
+  const decoder = new TextDecoder();
+  const readEvent = protocol === 'openai' ? readOpenAIEvent : readOllamaEvent;
   let complete = false;
   let finishReason = null;
-  const decoder = new TextDecoder();
-  const line = (raw) => {
-    if (protocol === 'openai') {
-      const data = raw.trim();
-      if (data === '[DONE]') { complete = true; return false; }
-      if (!data) return;
-      let event;
-      try { event = JSON.parse(data); }
-      catch { throw new Error('Invalid OpenAI-compatible stream event'); }
-      if (!event || typeof event !== 'object' || Array.isArray(event)) throw new Error('Invalid OpenAI-compatible stream event');
-      if (event.error) throw new Error(event.error.message || 'Model stream error');
-      const choice = event.choices?.[0];
-      if (choice?.delta?.tool_calls?.length || choice?.delta?.function_call || choice?.finish_reason === 'tool_calls' || choice?.finish_reason === 'function_call') throw new UnsupportedModelOutputError();
-      if (typeof choice?.finish_reason === 'string') finishReason = choice.finish_reason;
-      const content = choice?.delta?.content;
-      if (typeof content === 'string' && content) emit(content);
-    } else {
-      const text = raw.trim();
-      if (!text) return;
-      let event;
-      try { event = JSON.parse(text); }
-      catch { throw new Error('Invalid Ollama stream event'); }
-      if (!event || typeof event !== 'object' || Array.isArray(event)) throw new Error('Invalid Ollama stream event');
-      if (event.error) throw new Error(String(event.error));
-      if (event.message?.tool_calls?.length) throw new UnsupportedModelOutputError();
-      if (typeof event.done_reason === 'string') finishReason = event.done_reason;
-      const content = event.message?.content;
-      if (typeof content === 'string' && content) emit(content);
-      if (event.done === true) { complete = true; return false; }
+
+  function onLine(raw) {
+    checkDeadline();
+    const text = raw.trim();
+    if (!text) return;
+
+    const event = readEvent(text);
+    if (typeof event.finishReason === 'string') finishReason = event.finishReason;
+    if (typeof event.content === 'string' && event.content) onText(event.content);
+    if (event.done) {
+      complete = true;
+      return false;
     }
-  };
+  }
+
   const parser = protocol === 'openai'
-    ? createSseParser({ maxLineChars, maxEventChars, onData: line })
-    : createLineParser({ maxLineChars, onLine: line });
+    ? createSseParser({ maxLineChars, maxEventChars, onData: onLine })
+    : createLineParser({ maxLineChars, onLine });
+
   try {
     while (!complete) {
       let chunk;
-      try { chunk = await reader.read(); }
-      catch (error) { markNetworkError('read'); throw error; }
-      const { value, done } = chunk;
+      try {
+        chunk = await reader.read();
+      } catch (error) {
+        markNetworkError('read');
+        throw error;
+      }
+
+      checkDeadline();
       if (signal.aborted) throw abortError();
+      const { value, done } = chunk;
+
       if (done) {
         parser.push(decoder.decode());
         parser.finish(protocol === 'ollama');
         break;
       }
-      for (let start = 0; start < value.byteLength && !complete; start += MAX_DECODE_CHUNK_BYTES) {
-        const bytes = value.subarray(start, start + MAX_DECODE_CHUNK_BYTES);
+
+      for (let offset = 0; offset < value.byteLength && !complete; offset += MAX_DECODE_CHUNK_BYTES) {
+        checkDeadline();
+        const bytes = value.subarray(offset, offset + MAX_DECODE_CHUNK_BYTES);
         parser.push(decoder.decode(bytes, { stream: true }));
       }
     }
+
+    checkDeadline();
     if (!complete) throw new StreamInterruptedError();
     return finishReason;
   } finally {
-    signal.removeEventListener('abort', abort);
-    reader.cancel().catch(() => {});
+    signal.removeEventListener('abort', cancelReader);
+    cancelReader();
     try { reader.releaseLock(); } catch {}
   }
+}
+
+function shouldRetryStream(error, attempt, networkPhase, shouldRetryError) {
+  if (error instanceof HttpError) return isRetryableStatus(error.status);
+  if (error instanceof StreamInterruptedError) return true;
+  if (networkPhase === null) return false;
+
+  return shouldRetryError(error, {
+    attempt,
+    method: 'POST',
+    phase: networkPhase,
+  }) === true;
 }
 
 /**
@@ -131,84 +199,124 @@ export async function streamLocalChat({
   }
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
   if (typeof shouldRetryError !== 'function') throw new TypeError('shouldRetryError must be a function');
-  const base = new URL(endpoint);
+  const base = parseEndpoint(endpoint);
   if (retries > 0 && !isLoopback(base) && !allowRemoteRetries) {
     throw new Error('Retries for remote servers require allowRemoteRetries: true');
   }
-  const path = base.pathname.replace(/\/+$/, '');
-  const suffix = protocol === 'ollama' ? '/api/chat'
-    : path.endsWith('/v1') ? '/chat/completions' : '/v1/chat/completions';
-  base.pathname = path + suffix;
-  base.search = '';
-  base.hash = '';
   const url = base;
+  const path = url.pathname.replace(/\/+$/, '');
+  if (protocol === 'ollama') {
+    url.pathname = path + '/api/chat';
+  } else {
+    const versionPath = path.endsWith('/v1') ? path : path + '/v1';
+    url.pathname = versionPath + '/chat/completions';
+  }
+  url.search = '';
+  url.hash = '';
   const requestHeaders = new Headers(headers);
   requestHeaders.set('content-type', 'application/json');
-  const body = JSON.stringify({ model, messages, stream: true });
+  const payload = { model, messages, stream: true };
+  if (protocol === 'openai') payload.n = 1;
+  const body = JSON.stringify(payload);
   const controller = new AbortController();
   let expired = false;
   const callerAbort = () => controller.abort();
   if (signal?.aborted) throw abortError();
   signal?.addEventListener('abort', callerAbort, { once: true });
-  const timer = setTimeout(() => { expired = true; controller.abort(); }, timeoutMs);
   const started = performance.now();
+  const timer = setTimeout(() => {
+    expired = true;
+    controller.abort();
+  }, timeoutMs);
   const remainingMs = () => timeoutMs - (performance.now() - started);
   const checkDeadline = () => {
-    if (expired || remainingMs() <= 0) throw new RequestTimeoutError(timeoutMs);
+    if (expired || remainingMs() <= 0) {
+      expired = true;
+      controller.abort();
+      throw new RequestTimeoutError(timeoutMs);
+    }
     if (controller.signal.aborted) throw abortError();
   };
-  let partial = false;
-  let attempts = 0;
   let callbackFailed = false;
   const emit = event => {
-    if (!controller.signal.aborted) {
-      try { onEvent(event); } catch (error) { callbackFailed = true; throw error; }
+    checkDeadline();
+    try {
+      onEvent(event);
+    } catch (error) {
+      callbackFailed = true;
+      throw error;
     }
   };
   try {
     for (let attempt = 1; attempt <= retries + 1; attempt++) {
       checkDeadline();
-      attempts = attempt;
-      partial = false;
+      let partial = false;
       let networkPhase = null;
       emit({ type: 'attempt', attempt });
       try {
         checkDeadline();
         const remaining = Math.max(1, Math.ceil(remainingMs()));
         const finishReason = await reliableRequest(url, {
-          method: 'POST', body, headers: requestHeaders, retries: 0,
-          timeoutMs: remaining, signal: controller.signal,
+          method: 'POST',
+          body,
+          headers: requestHeaders,
+          retries: 0,
+          redirect: 'manual',
+          timeoutMs: remaining,
+          signal: controller.signal,
           fetchImpl: async (...args) => {
-            try { return await fetchImpl(...args); }
-            catch (error) { networkPhase = 'fetch'; throw error; }
+            let response;
+            try {
+              response = await fetchImpl(...args);
+            } catch (error) {
+              networkPhase = 'fetch';
+              throw error;
+            }
+            if (isRedirect(response)) {
+              discardResponse(response);
+              throw new ModelRedirectError();
+            }
+            return response;
           },
-          consume: (response, readSignal) => readStream(response, protocol, readSignal, text => {
-            partial = true;
-            emit({ type: 'delta', attempt, text });
-          }, maxLineChars, maxEventChars, phase => { networkPhase = phase; }),
+          consume: (response, readSignal) => readStream(response, {
+            protocol,
+            signal: readSignal,
+            maxLineChars,
+            maxEventChars,
+            checkDeadline,
+            markNetworkError: phase => { networkPhase = phase; },
+            onText(text) {
+              partial = true;
+              emit({ type: 'delta', attempt, text });
+            },
+          }),
         });
         checkDeadline();
         const completion = finishReason === null ? {} : { finishReason };
         emit({ type: 'done', attempt, ...completion });
-        return { attempts, ...completion };
+        return { attempts: attempt, ...completion };
       } catch (error) {
         if (callbackFailed) throw error;
         if (expired || error instanceof RequestTimeoutError) throw new RequestTimeoutError(timeoutMs);
         if (controller.signal.aborted) throw abortError();
         checkDeadline();
         if (attempt > retries || error?.name === 'AbortError') throw error;
-        const http = error instanceof HttpError;
-        const retryable = http ? isRetryableStatus(error.status)
-          : error instanceof StreamInterruptedError ||
-            (networkPhase !== null && shouldRetryError(error, { attempt, method: 'POST', phase: networkPhase }) === true);
-        if (!retryable) throw error;
-        if (http) discardResponse(error.response);
-        const delayMs = retryDelayMs({ attempt, response: http ? error.response : undefined, remainingMs: remainingMs() });
-        if (delayMs === null) throw new RequestTimeoutError(timeoutMs, 'Retry delay cannot fit within the ' + timeoutMs + ' ms total timeout');
+        if (!shouldRetryStream(error, attempt, networkPhase, shouldRetryError)) throw error;
+
+        const response = error instanceof HttpError ? error.response : undefined;
+        if (response) discardResponse(response);
+        const delayMs = retryDelayMs({ attempt, response, remainingMs: remainingMs() });
+        if (delayMs === null) {
+          throw new RequestTimeoutError(timeoutMs, 'Retry delay cannot fit within the ' + timeoutMs + ' ms total timeout');
+        }
         emit({ type: 'retry', attempt, error, partial, delayMs });
         checkDeadline();
-        try { await pause(delayMs, controller.signal); }
-        catch (waitError) { if (expired) throw new RequestTimeoutError(timeoutMs); throw waitError; }
+        try {
+          await pause(delayMs, controller.signal);
+        } catch (waitError) {
+          if (expired) throw new RequestTimeoutError(timeoutMs);
+          throw waitError;
+        }
         checkDeadline();
         if (partial) emit({ type: 'reset', attempt: attempt + 1 });
       }
