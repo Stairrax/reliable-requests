@@ -16,6 +16,14 @@ export class StreamInterruptedError extends Error {
   }
 }
 
+export class ModelRedirectError extends Error {
+  constructor() {
+    super('Model endpoint redirects are not supported');
+    this.name = 'ModelRedirectError';
+    this.code = 'MODEL_REDIRECT';
+  }
+}
+
 export class UnsupportedModelOutputError extends Error {
   constructor() {
     super('Tool calls are not supported by this text-only API');
@@ -140,7 +148,7 @@ export async function streamLocalChat({
   const url = base;
   const requestHeaders = new Headers(headers);
   requestHeaders.set('content-type', 'application/json');
-  const body = JSON.stringify({ model, messages, stream: true });
+  const body = JSON.stringify({ model, messages, stream: true, ...(protocol === 'openai' ? { n: 1 } : {}) });
   const controller = new AbortController();
   let expired = false;
   const callerAbort = () => controller.abort();
@@ -175,7 +183,7 @@ export async function streamLocalChat({
         checkDeadline();
         const remaining = Math.max(1, Math.ceil(remainingMs()));
         const finishReason = await reliableRequest(url, {
-          method: 'POST', body, headers: requestHeaders, retries: 0, redirect: 'error',
+          method: 'POST', body, headers: requestHeaders, retries: 0, redirect: 'manual',
           timeoutMs: remaining, signal: controller.signal,
           fetchImpl: async (...args) => {
             let response;
@@ -184,7 +192,7 @@ export async function streamLocalChat({
             if (response.redirected || response.type === 'opaqueredirect' ||
               [301, 302, 303, 307, 308].includes(response.status)) {
               discardResponse(response);
-              throw new Error('Model endpoint redirects are not supported');
+              throw new ModelRedirectError();
             }
             return response;
           },

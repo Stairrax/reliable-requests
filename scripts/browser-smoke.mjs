@@ -67,6 +67,29 @@ try {
     return { text, attempts: result.attempts };
   });
   assert.deepEqual(sse, { text: 'hello 🌍', attempts: 1 });
+  let sourceCalls = 0;
+  let targetCalls = 0;
+  await page.route('**/redirect-test/v1/chat/completions', route => {
+    sourceCalls++;
+    return route.fulfill({ status: 307, headers: { location: '/redirect-target' }, body: '' });
+  });
+  await page.route('**/redirect-target', route => {
+    targetCalls++;
+    return route.fulfill({ status: 200, body: 'data: [DONE]\n\n' });
+  });
+  const redirect = await page.evaluate(async () => {
+    const { streamLocalChat } = await import('/src/local-chat.js');
+    try {
+      await streamLocalChat({
+        endpoint: location.origin + '/redirect-test', model: 'synthetic', messages: [],
+        retries: 2, onEvent() {},
+      });
+      return 'unexpected success';
+    } catch (error) { return error.code; }
+  });
+  assert.equal(redirect, 'MODEL_REDIRECT');
+  assert.equal(sourceCalls, 1);
+  assert.equal(targetCalls, 0);
   assert.deepEqual(errors, []);
   console.log('PASS: simulated recovery, metrics, and cancellation in ' + engineName);
 } finally {

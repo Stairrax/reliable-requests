@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { parseEndpoint, isLoopback } from '../src/endpoint.js';
-import { streamLocalChat, InvalidStreamEventError } from '../src/local-chat.js';
+import { streamLocalChat, InvalidStreamEventError, ModelRedirectError } from '../src/local-chat.js';
 import { reliableRequest, RequestTimeoutError } from '../src/index.js';
 
 const opts = { endpoint: 'http://localhost:1234', model: 'test', messages: [], onEvent() {}, retries: 1 };
@@ -27,9 +27,9 @@ test('model redirect policy is enforced without changing normal request options'
   let calls = 0;
   await assert.rejects(streamLocalChat({ ...opts, fetchImpl: async (_, init) => {
     calls++;
-    assert.equal(init.redirect, 'error');
+    assert.equal(init.redirect, 'manual');
     return new Response('', { status: 307, headers: { location: 'http://localhost:9999' } });
-  } }), /redirects/);
+  } }), ModelRedirectError);
   assert.equal(calls, 1);
   await reliableRequest('http://localhost', { redirect: 'manual', fetchImpl: async (_, init) => {
     assert.equal(init.redirect, 'manual');
@@ -38,9 +38,10 @@ test('model redirect policy is enforced without changing normal request options'
 });
 
 test('real HTTP redirects never forward model messages to a second server', async () => {
-  let received = 0;
+  let received = 0, sourceCalls = 0;
   const target = createServer((req, res) => { received++; req.resume(); res.end(done); });
   const source = createServer((req, res) => {
+    sourceCalls++;
     req.resume();
     res.writeHead(307, { location: 'http://127.0.0.1:' + target.address().port + '/destination' });
     res.end();
@@ -50,7 +51,9 @@ test('real HTTP redirects never forward model messages to a second server', asyn
     source.listen(0, '127.0.0.1');
     await Promise.all([once(target, 'listening'), once(source, 'listening')]);
     await assert.rejects(streamLocalChat({ ...opts, endpoint: 'http://127.0.0.1:' + source.address().port,
-      messages: [{ role: 'user', content: 'synthetic test' }], timeoutMs: 5000 }));
+      messages: [{ role: 'user', content: 'synthetic test' }], timeoutMs: 5000,
+      shouldRetryError: () => assert.fail('redirect must not reach the transport classifier') }), ModelRedirectError);
+    assert.equal(sourceCalls, 1);
     assert.equal(received, 0);
   } finally {
     for (const server of [source, target]) {
@@ -122,5 +125,67 @@ test('deadline prevents subsequent deltas in a synchronously processed network c
     }), RequestTimeoutError);
     assert.deepEqual(events, ['attempt', 'delta']);
     assert.equal(calls, 1);
+  }
+});
+
+test('OpenAI requests one generation and rejects ambiguous choices without retrying', async () => {
+  const first = { index: 0, delta: { content: 'first' } };
+  const second = { index: 1, delta: { content: 'second' } };
+  for (const response of [
+    sse({ choices: [first, second] }) + done,
+    sse({ choices: [second] }) + done,
+    sse({ choices: [first] }) + sse({ choices: [second] }) + done,
+    sse({ choices: [{ ...first, index: '0' }] }) + done,
+  ]) {
+    let calls = 0;
+    const events = [];
+    await assert.rejects(streamLocalChat({
+      ...opts, retries: 2,
+      shouldRetryError: () => assert.fail('protocol errors must not be classified'),
+      onEvent: event => events.push(event.type),
+      fetchImpl: async (_, init) => {
+        calls++;
+        assert.equal(JSON.parse(init.body).n, 1);
+        return new Response(response);
+      },
+    }), InvalidStreamEventError);
+    assert.equal(calls, 1);
+    assert.ok(!events.includes('done') && !events.includes('retry'));
+  }
+  let output = '';
+  await streamLocalChat({
+    ...opts, onEvent: event => { if (event.type === 'delta') output += event.text; },
+    fetchImpl: async (_, init) => {
+      assert.equal(JSON.parse(init.body).n, 1);
+      return new Response(sse({ choices: [first] }) + sse({ choices: [] }) +
+        sse({ choices: [{ delta: { content: ' ok' } }] }) + done);
+    },
+  });
+  assert.equal(output, 'first ok');
+});
+
+test('observable redirects are terminal for both protocols even with custom retry policy', async () => {
+  for (const protocol of ['openai', 'ollama']) {
+    for (const response of [
+      ...[301, 302, 303, 307, 308].map(status => new Response('', { status })),
+      { type: 'opaqueredirect', status: 0, redirected: false },
+      { type: 'basic', status: 200, redirected: true },
+    ]) {
+      let calls = 0;
+      const events = [];
+      await assert.rejects(streamLocalChat({
+        ...opts, protocol,
+        onEvent: event => events.push(event.type),
+        shouldRetryError: () => assert.fail('redirect must not reach retry policy'),
+        fetchImpl: async (_, init) => {
+          calls++;
+          assert.equal(init.redirect, 'manual');
+          if (protocol === 'ollama') assert.equal('n' in JSON.parse(init.body), false);
+          return response;
+        },
+      }), error => error instanceof ModelRedirectError && error.code === 'MODEL_REDIRECT');
+      assert.equal(calls, 1);
+      assert.deepEqual(events, ['attempt']);
+    }
   }
 });

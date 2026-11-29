@@ -31,17 +31,20 @@ export function openaiChoice(event) {
   }
   if (event.choices === undefined) return undefined;
   requireField(Array.isArray(event.choices), protocol, 'choices');
-  for (const choice of event.choices) {
-    requireField(object(choice), protocol, 'choices[]');
-    requireField(optionalText(choice.finish_reason), protocol, 'finish_reason');
-    if (choice.delta === undefined || choice.delta === null) continue;
+  requireField(event.choices.length <= 1, protocol, 'choices (only one generation is supported)');
+  if (!event.choices.length) return undefined;
+  const choice = event.choices[0];
+  requireField(object(choice), protocol, 'choices[]');
+  requireField(choice.index === undefined || choice.index === 0, protocol, 'choice.index (only index 0 is supported)');
+  requireField(optionalText(choice.finish_reason), protocol, 'finish_reason');
+  if (choice.delta !== undefined && choice.delta !== null) {
     requireField(object(choice.delta), protocol, 'delta');
     requireField(optionalText(choice.delta.content), protocol, 'delta.content');
     requireField(optionalText(choice.delta.role), protocol, 'delta.role');
     requireField(choice.delta.tool_calls == null || Array.isArray(choice.delta.tool_calls), protocol, 'delta.tool_calls');
     requireField(choice.delta.function_call == null || object(choice.delta.function_call), protocol, 'delta.function_call');
   }
-  return event.choices[0];
+  return choice;
 }
 
 export function ollamaMessage(event) {
