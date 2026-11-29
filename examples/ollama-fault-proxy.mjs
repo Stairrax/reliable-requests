@@ -70,6 +70,10 @@ export async function createOneShotOllamaFaultProxy({
         return;
       }
 
+      if (stats.requests >= 2) {
+        fail(429, 'The one-shot fault test allows only two model requests');
+        return;
+      }
       stats.requests++;
       const injectCut = stats.requests === 1;
       const body = JSON.stringify({ model: input.model, messages: input.messages, stream: true });
@@ -165,3 +169,4 @@ export async function createOneShotOllamaFaultProxy({
     },
   };
 }
+

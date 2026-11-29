@@ -2,7 +2,7 @@
 // These use a tiny fake upstream for CI; the optional CLI verifies a real installed model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { createOneShotOllamaFaultProxy } from '../examples/ollama-fault-proxy.mjs';
 import { streamLocalChat } from '../src/local-chat.js';
 
@@ -117,5 +117,53 @@ test('proxy refuses remote upstreams and invalid model requests', async () => {
       assert.equal(response.status, 400);
       assert.equal(proxy.snapshot().requests, 0);
     } finally { await proxy.close(); }
+  });
+});
+
+test('concurrent request bodies cannot exceed the two-request proxy limit', { timeout: 5000 }, async () => {
+  let calls = 0;
+  await fakeOllama((req, res) => {
+    calls++;
+    req.resume();
+    res.writeHead(503).end('Unavailable');
+  }, async upstream => {
+    const proxy = await createOneShotOllamaFaultProxy({ upstream });
+    const requests = [];
+    try {
+      const body = JSON.stringify({ model: 'm', messages: [], stream: true });
+      const jobs = Array.from({ length: 3 }, () => {
+        let sent;
+        const started = new Promise(resolve => { sent = resolve; });
+        const result = new Promise((resolve, reject) => {
+          const req = request(proxy.endpoint + '/api/chat', {
+            method: 'POST', agent: false,
+            headers: {
+              'content-type': 'application/json',
+              'content-length': Buffer.byteLength(body),
+              expect: '100-continue',
+              'x-rr-test-token': proxy.token,
+            },
+          }, res => {
+            res.resume();
+            res.on('end', () => resolve(res.statusCode));
+            res.on('error', reject);
+          });
+          req.on('error', reject);
+          requests.push(req);
+          req.once('continue', sent);
+          req.flushHeaders();
+        });
+        return { started, result };
+      });
+      const results = Promise.all(jobs.map(job => job.result));
+      await Promise.all(jobs.map(job => job.started));
+      for (const req of requests) req.end(body);
+      assert.deepEqual((await results).sort(), [429, 503, 503]);
+      assert.equal(calls, 2);
+      assert.equal(proxy.snapshot().requests, 2);
+    } finally {
+      for (const req of requests) req.destroy();
+      await proxy.close();
+    }
   });
 });

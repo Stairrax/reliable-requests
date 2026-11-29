@@ -100,9 +100,42 @@ try {
   assert.equal(redirect, 'MODEL_REDIRECT');
   assert.equal(sourceCalls, 1);
   assert.equal(targetCalls, 0);
+  await page.locator('input[name="mode"][value="live"]').check();
+  await page.locator('#protocol').selectOption('openai');
+  await page.locator('#endpoint').fill(url + '/completion-test');
+  await page.locator('#model').fill('synthetic');
+  for (const [reason, expectedStatus] of [
+    ['length', 'Output limit reached'],
+    ['content_filter', 'Response filtered'],
+    ['stop', 'Completed'],
+  ]) {
+    let calls = 0;
+    const routeUrl = url + '/completion-test/v1/chat/completions';
+    await page.route(routeUrl, route => {
+      calls++;
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body: 'data: ' + JSON.stringify({ choices: [{
+          delta: { content: 'Keep this text' }, finish_reason: reason,
+        }] }) + '\n\ndata: [DONE]\n\n',
+      });
+    });
+    await page.locator('#run').click();
+    await page.waitForFunction(label =>
+      document.getElementById('status').textContent === label &&
+      !document.getElementById('run').disabled, expectedStatus);
+    assert.equal(await page.locator('#status').getAttribute('data-kind'),
+      reason === 'stop' ? 'success' : 'warning');
+    assert.equal(await page.locator('#output').textContent(), 'Keep this text');
+    assert.equal(await page.locator('#retries').textContent(), '0');
+    assert.equal(calls, 1);
+    await page.unroute(routeUrl);
+  }
   assert.deepEqual(errors, []);
-  console.log('PASS: simulated recovery, metrics, and cancellation in ' + engineName);
+  console.log('PASS: simulated recovery, metrics, cancellation, and completion warnings in ' + engineName);
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
 }
+
