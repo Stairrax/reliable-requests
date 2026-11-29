@@ -1,6 +1,6 @@
 # Releasing 0.2.0
 
-Work on `feat/npm-package` and review its pull request before merging. No npm publication is automated by this branch. The package remains `private: true` until the maintainer is ready to publish.
+The package preparation was merged through [PR #12](https://github.com/Stairrax/reliable-requests/pull/12). See the [validation record](NPM_VALIDATION_2026-11-30.md) and prepared [release notes](RELEASE_NOTES_0.2.0.md). No npm publication is automated. The package remains `private: true` until the maintainer is ready to publish.
 
 ## Package review
 
