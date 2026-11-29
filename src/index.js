@@ -1,4 +1,11 @@
-import { isRetryableStatus, defaultShouldRetryError, retryDelayMs, pause, abortError, discardResponse } from './retry.js';
+import {
+  isRetryableStatus,
+  defaultShouldRetryError,
+  retryDelayMs,
+  pause,
+  abortError,
+  discardResponse,
+} from './retry.js';
 
 /**
  * A small fetch wrapper with one deadline across attempts and response consumption.
@@ -89,8 +96,9 @@ export async function reliableRequest(input, options = {}) {
         response = await fetchImpl(input, { ...init, method, signal: controller.signal });
       } catch (error) {
         checkDeadline();
-        if (!canRetry || attempt > retries || error?.name === 'AbortError' || error instanceof RequestTimeoutError ||
-          shouldRetryError(error, { attempt, method, phase: 'fetch' }) !== true) throw error;
+        if (!canRetry || attempt > retries) throw error;
+        if (error?.name === 'AbortError' || error instanceof RequestTimeoutError) throw error;
+        if (shouldRetryError(error, { attempt, method, phase: 'fetch' }) !== true) throw error;
         await waitToRetry(attempt);
         continue;
       }

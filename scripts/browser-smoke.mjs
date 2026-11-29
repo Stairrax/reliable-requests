@@ -69,13 +69,23 @@ try {
   assert.deepEqual(sse, { text: 'hello 🌍', attempts: 1 });
   let sourceCalls = 0;
   let targetCalls = 0;
-  await page.route('**/redirect-test/v1/chat/completions', route => {
-    sourceCalls++;
-    return route.fulfill({ status: 307, headers: { location: '/redirect-target' }, body: '' });
-  });
-  await page.route('**/redirect-target', route => {
-    targetCalls++;
-    return route.fulfill({ status: 200, body: 'data: [DONE]\n\n' });
+  const serveDemo = server.listeners('request')[0];
+  server.removeListener('request', serveDemo);
+  server.on('request', (req, res) => {
+    if (req.url === '/redirect-test/v1/chat/completions') {
+      sourceCalls++;
+      req.resume();
+      res.writeHead(307, { location: '/redirect-target' }).end();
+      return;
+    }
+    if (req.url === '/redirect-target') {
+      targetCalls++;
+      req.resume();
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end('data: [DONE]\n\n');
+      return;
+    }
+    serveDemo(req, res);
   });
   const redirect = await page.evaluate(async () => {
     const { streamLocalChat } = await import('/src/local-chat.js');

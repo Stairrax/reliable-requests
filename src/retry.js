@@ -17,11 +17,12 @@ export function retryAfterMs(response, now = Date.now()) {
 }
 
 export function retryDelayMs({ attempt, response, remainingMs, random = Math.random, now = Date.now() }) {
-  const server = retryAfterMs(response, now);
-  const base = Math.min(250 * 2 ** (attempt - 1), 5000);
-  const delay = Math.ceil(server === null
-    ? base * (0.8 + 0.2 * random())
-    : server + Math.min(base * 0.2, 250) * random());
+  const retryAfter = retryAfterMs(response, now);
+  const backoff = Math.min(250 * 2 ** (attempt - 1), 5_000);
+  const jitter = random();
+  const delay = Math.ceil(retryAfter === null
+    ? backoff * (0.8 + 0.2 * jitter)
+    : retryAfter + Math.min(backoff * 0.2, 250) * jitter);
   return Number.isFinite(delay) && delay < remainingMs ? delay : null;
 }
 
@@ -29,8 +30,15 @@ export function pause(ms, signal) {
   if (signal.aborted) return Promise.reject(signal.reason);
   return new Promise((resolve, reject) => {
     const cleanup = () => signal.removeEventListener('abort', onAbort);
-    const onAbort = () => { clearTimeout(timer); cleanup(); reject(signal.reason); };
-    const timer = setTimeout(() => { cleanup(); resolve(); }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      cleanup();
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve();
+    }, ms);
     signal.addEventListener('abort', onAbort, { once: true });
   });
 }

@@ -18,19 +18,21 @@ export class StreamEventTooLongError extends Error {
 
 export function createLineParser({ maxLineChars, onLine }) {
   let buffer = '';
-  let skipLF = false;
+  let skipNextLF = false;
   let stopped = false;
 
   function push(text) {
     let start = 0;
-    if (skipLF && text.length) {
+    if (skipNextLF && text.length) {
       if (text[0] === '\n') start = 1;
-      skipLF = false;
+      skipNextLF = false;
     }
     while (start < text.length && !stopped) {
       let end = start;
       while (end < text.length && text[end] !== '\r' && text[end] !== '\n') end++;
-      if (buffer.length + end - start > maxLineChars) throw new StreamLineTooLongError(maxLineChars);
+      if (buffer.length + end - start > maxLineChars) {
+        throw new StreamLineTooLongError(maxLineChars);
+      }
       buffer += text.slice(start, end);
       if (end === text.length) break;
       const line = buffer;
@@ -39,7 +41,7 @@ export function createLineParser({ maxLineChars, onLine }) {
       start = end + 1;
       if (text[end] === '\r') {
         if (text[start] === '\n') start++;
-        else if (start === text.length) skipLF = true;
+        else if (start === text.length) skipNextLF = true;
       }
     }
   }
@@ -73,7 +75,9 @@ export function createSseParser({ maxLineChars, maxEventChars, onData }) {
       let value = colon < 0 ? '' : line.slice(colon + 1);
       if (value[0] === ' ') value = value.slice(1);
       const length = data.length + (hasData ? 1 : 0) + value.length;
-      if (length > maxEventChars) throw new StreamEventTooLongError(maxEventChars);
+      if (length > maxEventChars) {
+        throw new StreamEventTooLongError(maxEventChars);
+      }
       data += (hasData ? '\n' : '') + value;
       hasData = true;
     },
