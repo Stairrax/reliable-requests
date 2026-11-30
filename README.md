@@ -40,18 +40,10 @@ The second command deliberately breaks one **local** Ollama connection, then che
 
 ## Use in JavaScript
 
-Version **0.2.0 is being prepared for npm**. Until publication, create an installable archive from this branch:
+Version **0.2.0 is available on [npm](https://www.npmjs.com/package/reliable-requests)**.
 
 ```bash
-npm ci
-npm run check
-npm pack
-```
-
-In a separate application, install that archive:
-
-```bash
-npm install /path/to/reliable-requests-0.2.0.tgz
+npm install reliable-requests
 ```
 
 The package is ESM-only. Use an ES module (`.mjs` or a project with `"type": "module"`):

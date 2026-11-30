@@ -1,6 +1,6 @@
 # Releasing 0.2.0
 
-The package preparation was merged through [PR #12](https://github.com/Stairrax/reliable-requests/pull/12). See the [validation record](NPM_VALIDATION_2026-11-30.md) and prepared [release notes](RELEASE_NOTES_0.2.0.md). No npm publication is automated. The `private` flag has been removed for the first publication. The maintainer has verified CLI login as `stairrax`; publication must be run from that authenticated environment.
+Version 0.2.0 was published to [npm](https://www.npmjs.com/package/reliable-requests/v/0.2.0) on 2026-11-30 by `stairrax`. Package preparation was merged through [PR #12](https://github.com/Stairrax/reliable-requests/pull/12). See the [validation record](NPM_VALIDATION_2026-11-30.md) and [release notes](RELEASE_NOTES_0.2.0.md). Publication is not automated.
 
 ## Package review
 
@@ -22,8 +22,8 @@ npm pack --dry-run
 
 Optional real-model runs remain documented in the usage guide. Live forced interruption with LM Studio and llama.cpp is still unverified; do not describe it as passing.
 
-## Publication
+## Future publications
 
-After maintainer review, verify access to the intended npm account, confirm the name, confirm that `private` is absent and rerun the checks. Use `npm publish --dry-run` to inspect the final upload before explicitly publishing. Do not commit tokens or credentials.
+Use a new version number for subsequent npm releases; do not try to republish 0.2.0. After maintainer review, verify npm account access and rerun the checks. Inspect the final upload with `npm publish --dry-run` before publishing with `npm publish --access public`. Complete the registry's authentication challenge when prompted. Do not commit tokens or credentials.
 
-Publish version 0.2.0 with `npm publish --access public`, then install `reliable-requests@0.2.0` in a fresh application and repeat the consumer checks against the registry package. After successful publication, date the changelog entry. Only after successful publication should the README advertise `npm install reliable-requests` without the archive preparation step. Create the v0.2.0 GitHub release from the verified commit.
+After publication, install the exact new version in a fresh application and repeat consumer checks against the registry package. Date the changelog and update the documentation. Create the corresponding GitHub release from the verified source commit.

@@ -83,7 +83,7 @@ A restart runs the model again and may produce different text. Local inference u
 
 It gives one deadline to the whole operation: attempts, pauses before retries, and response reading **when you provide a `consume` function**. It uses `AbortSignal` for cancellation and retries only `GET` and `HEAD` by default.
 
-Version 0.2.0 is being prepared for npm. Build an archive with `npm pack` and install that archive in your application; see the [installation instructions](../README.md#use-in-javascript). The package is ESM-only and includes TypeScript declarations. Its public entry is `reliable-requests`; internal `src/` paths are not package exports.
+Version 0.2.0 is published on [npm](https://www.npmjs.com/package/reliable-requests). Install it with `npm install reliable-requests`; see the [installation example](../README.md#use-in-javascript). The package is ESM-only and includes TypeScript declarations. Its public entry is `reliable-requests`; internal `src/` paths are not package exports.
 
 ## Try it
 
@@ -277,7 +277,7 @@ The design was informed by a timeout fix in [helper-with-conspects](https://gith
 
 ## Project status and contributing
 
-This is a **draft API**, not a published package. The code is in the [draft PR](https://github.com/Stairrax/reliable-requests/pull/1). No release has been published and `package.json` is intentionally `private: true`.
+Version **0.2.0** is published on npm under MIT. The API is still early; review the [changelog](../CHANGELOG.md) when upgrading.
 
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — how to run tests and propose changes
 - [ROADMAP.md](../ROADMAP.md) — steps before the first release
