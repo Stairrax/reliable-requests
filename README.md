@@ -90,6 +90,10 @@ TypeScript declarations ship with the package; no TypeScript runtime or compilat
 
 **Status:** early open-source implementation. Automated tests cover Node.js 18/22 and simulated demo flows in Chromium, Firefox, and WebKit. A Windows user verified live Qwen 2.5 0.5B responses, Stop, and recovery from a deliberately cut TCP connection, plus a normal streamed llama.cpp response with Qwen 2.5 0.5B. On 2026-11-29, manual Windows checks also confirmed LM Studio text streaming with `qwen2.5-7b-instruct-uncensored` in Node.js, plus browser Stop and a subsequent completed request; see the [run record and its limits](docs/LIVE_TESTS_2026-11-29.md). Live interruption recovery with LM Studio and llama.cpp, live cross-browser inference, other models, and very long responses still need testing.
 
+## Acknowledgements
+
+Thanks to [TaKeSh13](https://github.com/TaKeSh13) for helping discuss and develop solutions for local stream completion and callback reliability in [PR #4](https://github.com/Stairrax/reliable-requests/pull/4).
+
 ## License
 
 [MIT](LICENSE) © 2026 Stairrax. You may use, modify, and distribute this code, including in commercial and closed-source applications, provided you preserve the copyright and permission notices required by the license. The software is provided without warranty.
