@@ -1,6 +1,6 @@
 # reliable-requests 0.2.0
 
-Draft release notes. Publish only after the npm upload and registry installation check succeed.
+Published to [npm](https://www.npmjs.com/package/reliable-requests/v/0.2.0) on 2026-11-30. Install with `npm install reliable-requests`.
 
 This release adds an installable ESM package with one public entry and TypeScript declarations. Existing HTTP request and local-model streaming behavior is preserved.
 
