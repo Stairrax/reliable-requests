@@ -196,7 +196,7 @@ Keep the runtime dependency-free, preserve explicit retry semantics, and read [C
 
 ## Acknowledgements
 
-Thanks to [TaKeSh13](https://github.com/TaKeSh13) for helping discuss and develop solutions for local stream completion and callback reliability in [PR #4](https://github.com/Stairrax/reliable-requests/pull/4).
+Thanks to [TaKeSh13](https://github.com/GiTakeshi) for helping discuss and develop solutions for local stream completion and callback reliability in [PR #4](https://github.com/Stairrax/reliable-requests/pull/4).
 
 ## License
 
