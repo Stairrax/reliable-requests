@@ -118,12 +118,10 @@ export class StreamLineTooLongError extends Error {
   constructor(maxLineChars: number);
   code: 'STREAM_LINE_TOO_LONG';
   maxLineChars: number;
-  maxLineChars: number;
 }
 
 export class StreamEventTooLongError extends Error {
   constructor(maxEventChars: number);
   code: 'STREAM_EVENT_TOO_LONG';
-  maxEventChars: number;
   maxEventChars: number;
 }
