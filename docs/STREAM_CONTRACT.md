@@ -1,0 +1,67 @@
+# Stream completion and recovery contract
+
+This document records the current behavior of `streamLocalChat`. It does not introduce a new completion mode.
+
+## Completion
+
+| Input | Result |
+| --- | --- |
+| OpenAI SSE: fully framed `data: [DONE]` event | Success |
+| OpenAI SSE: `finish_reason` followed by EOF, without a complete DONE event | Interrupted stream |
+| OpenAI SSE: partial DONE event or partial data event at EOF | Interrupted stream; incomplete event is discarded |
+| Ollama NDJSON: valid event with `done: true`, including a final line without a newline | Success |
+| Ollama NDJSON: `done_reason` without `done: true`, followed by EOF | Interrupted stream |
+| Both: malformed event, unsupported tool output or protocol limit | Failure, no automatic retry |
+
+A completion reason is metadata, not a substitute for the completion marker. A successful protocol completion can still represent truncated text (for example, reason `length`). No reason is fabricated when the server omits it. Each attempt starts with a fresh parser and completion state.
+
+## Retry decisions
+
+| Failure | Eligible for another attempt? |
+| --- | --- |
+| HTTP 429, 500, 502, 503, 504 | Yes |
+| Other HTTP errors | No |
+| Fetch or reader failure | Only if the transport predicate accepts it (default: TypeError) |
+| EOF without completion, missing body, incomplete UTF-8 at EOF | Yes |
+| Invalid UTF-8 detected while decoding, invalid JSON or event fields | No |
+| Model-reported error, unsupported output, redirect, parser limit | No |
+| Exception from an event callback or retry predicate | No |
+| Cancellation or total deadline reached | No |
+
+Eligibility is not a guarantee of a retry. The remaining retry budget, total deadline, Retry-After delay and explicit remote-retry permission still apply. The transport predicate cannot override other safety rules. A fresh generation is not a continuation and can produce different text or incur another charge.
+
+## Event ordering
+
+With visible text followed by a recoverable failure, the normal sequence is:
+
+`attempt(1) -> delta(1)* -> retry(1) -> reset(2) -> attempt(2) -> delta(2)* -> done(2)`
+
+The reset is emitted after the retry delay, before the next attempt and before its first delta. If no text was emitted, reset is omitted. If cancelled during the delay, no reset or next attempt is emitted. If a callback throws, the exception is propagated without another request. A terminal failure does not automatically clear visible text; the application must choose how to mark or remove a failed answer. The UI must process reset synchronously before appending later deltas.
+
+## Timeout scope
+
+The default streaming timeout is 120,000 ms; the general request wrapper defaults to 30,000 ms. Both cover their respective total operations, including retry delays (and response consumption when applicable). A synchronous callback cannot be preempted. Separate first-text and idle timeouts are not implemented here.
+
+## Optional live recovery check
+
+The existing Ollama test remains available. A new Node.js-only command exercises OpenAI-compatible servers through a temporary loopback HTTP proxy. It forwards the first valid text event and cuts the first TCP connection; the second request is passed through. The proxy accepts only authenticated requests from the test client, rejects browser origins, allows at most two requests, and only connects to an HTTP server at 127.0.0.1. The first event is re-framed as SSE; the second response is forwarded unchanged. Do not use this test against remote or billable endpoints. Authentication to the upstream model server is not supported by this test.
+
+PowerShell, LM Studio (set the exact loaded model identifier):
+
+```powershell
+$env:MODEL_ENDPOINT = 'http://127.0.0.1:1234/v1'
+$env:MODEL_NAME = 'your-loaded-model-id'
+npm run test:openai:recovery
+```
+
+For llama.cpp, use its actual listening port (for example 8080) and served model identifier. Increase `MODEL_TIMEOUT_MS` for slow inference if necessary. Expected result: two attempts, one TCP cut, one retry, one reset, a nonempty second answer and a valid completion marker.
+
+## Live validation record template
+
+| Server / build | Model ID | Node / OS | Checkout SHA | Normal | TCP recovery | Cancel | Timeout | CORS / browser |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| LM Studio | | | | | | | | |
+| llama.cpp | | | | | | | | |
+| Ollama | | | | | | | | |
+
+Record PASS, FAIL, or NOT RUN separately for each check; include observed event order and errors. The synthetic TCP test uses a mock upstream. It is not evidence that a real model server passed.
