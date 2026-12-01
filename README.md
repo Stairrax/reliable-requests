@@ -1,57 +1,74 @@
-# reliable-requests
+<div align="center">
+
+<h1>reliable-requests</h1>
+
+<strong>Recover from interrupted AI streams without mixing two different answers.</strong>
+
+A small JavaScript toolkit for resilient HTTP requests and local AI streaming.<br>
+No runtime dependencies. No telemetry. No framework required.
+
+[![npm](https://img.shields.io/npm/v/reliable-requests)](https://www.npmjs.com/package/reliable-requests)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)](package.json)
+[![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933)](package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-types%20included-3178C6)](index.d.ts)
 
 [![Tests](https://github.com/Stairrax/reliable-requests/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Stairrax/reliable-requests/actions/workflows/test.yml)
 [![Browser demo](https://github.com/Stairrax/reliable-requests/actions/workflows/browser.yml/badge.svg?branch=main)](https://github.com/Stairrax/reliable-requests/actions/workflows/browser.yml)
-[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Small JavaScript helpers for reliable HTTP requests and interrupted local AI streams.** Runs in modern browsers and Node.js 18+, with no runtime dependencies.
+[Quick start](#quick-start) &bull; [Demo](#try-the-demo) &bull; [Documentation](#documentation) &bull; [Contributing](#contributing)
 
-When a text stream breaks, `streamLocalChat` can start a fresh generation and emit **`reset`**, so an app does not mix the unfinished old answer with the new one.
+</div>
 
-- Ollama and OpenAI-compatible endpoints (LM Studio, llama.cpp).
-- One total deadline, cancellation, and a shared jittered retry policy that respects Retry-After.
-- Incremental SSE event parsing with multiline data and bounded line/event sizes.
-- Interactive demo, diagnostic metrics, and real-HTTP failure tests.
+---
 
-> A retry **restarts** the generation; it cannot continue the same answer or guarantee identical text. Model calls may use additional compute or cost money. Remote automatic retries require explicit opt-in. The first version handles text only.
+## Why reliable-requests?
+
+Local AI servers can stop responding halfway through an answer. Retrying without clearing the partial output can leave two unrelated generations mixed together.
+
+reliable-requests makes recovery explicit: when a retry starts a new generation after partial output, the application receives a `reset` event.
+
+- **Recover cleanly.** Discard the old partial answer before displaying the new one.
+- **Stop waiting forever.** Keep one deadline across attempts, response reading and retry delays when using the streaming API.
+- **Stay in control.** Cancel generation at any time. Remote model retries require explicit opt-in.
+- **Keep it lightweight.** Native Fetch API, ESM, zero runtime dependencies.
+
+## Features
+
+- 🔄 Automatic restart of interrupted text streams with an explicit reset event
+- 🔌 Ollama NDJSON and OpenAI-compatible SSE support
+- ⏱️ Shared total deadline, cancellation and jittered retries with Retry-After support
+- 🧩 Incremental parsing of multiline SSE events and fragmented UTF-8
+- 🛡️ Bounded protocol line and event sizes
+- 📊 Optional local stream metrics without telemetry
+- 📦 TypeScript declarations included
+- 🧪 Automated tests, real HTTP fault injection and an interactive browser demo
+
+## Requirements
+
+- Node.js 18+ or a modern browser with Fetch API support
+- An ES module environment; browser npm imports need a bundler or import map
+- A running model server and an installed model for live AI requests only
+
+The simulated demo and core automated tests do not require a model or GPU.
 
 ## Quick start
 
-Clone the repository and switch to the project directory:
-
-```bash
-git clone https://github.com/Stairrax/reliable-requests.git
-cd reliable-requests
-npm ci
-npm run check
-npm run demo
-```
-
-Open **http://127.0.0.1:4173**. Select **Simulate interruption** to see a partial response discarded and replaced. No model or GPU is required for the demo.
-
-To test a real model, start Ollama and install a model (for example `ollama pull qwen2.5:0.5b`):
-
-```bash
-MODEL_NAME=qwen2.5:0.5b npm run test:model
-MODEL_NAME=qwen2.5:0.5b npm run test:ollama:recovery
-```
-
-The second command deliberately breaks one **local** Ollama connection, then checks for a retry and reset. It does not stop Ollama. These examples use **Git Bash** on Windows, macOS, or Linux; see the guide for PowerShell.
-
-## Use in JavaScript
-
-Version **0.2.0 is available on [npm](https://www.npmjs.com/package/reliable-requests)**.
+### 1. Install
 
 ```bash
 npm install reliable-requests
 ```
 
-The package is ESM-only. Use an ES module (`.mjs` or a project with `"type": "module"`):
+### 2. Stream a local model
+
+Start Ollama with an installed model, then run this example in an ES module:
 
 ```js
 import { streamLocalChat } from 'reliable-requests';
 
 let answer = '';
+
 await streamLocalChat({
   endpoint: 'http://127.0.0.1:11434',
   protocol: 'ollama',
@@ -65,22 +82,117 @@ await streamLocalChat({
 });
 ```
 
-Also included: `reliableRequest` for regular fetch calls and `createStreamMetrics` for local diagnostics. All public functions and errors are exported from `reliable-requests`; imports into `src/` are not supported by the package.
+Replace the model name with one you have installed. For LM Studio or llama.cpp, use `protocol: 'openai'` and your server's endpoint.
 
-For LM Studio, use `protocol: 'openai'`, `endpoint: 'http://127.0.0.1:1234/v1'`, and your installed model's identifier. Browser applications also need the local server to allow their origin through CORS. Use a bundler or an import map for browser package imports.
+For ordinary HTTP requests, the package also exports `reliableRequest`:
 
-To cancel, pass an `AbortController`'s `signal` and call `controller.abort()`. The promise rejects with `AbortError`. Keep the `reset` handler: a retry starts a new answer.
+```js
+import { reliableRequest } from 'reliable-requests';
 
-TypeScript declarations ship with the package; no TypeScript runtime or compilation of this library is needed. Consumer projects need Fetch API types, usually `"lib": ["ES2022", "DOM", "DOM.Iterable"]` in their TypeScript configuration.
+const data = await reliableRequest('https://example.com/api/data', {
+  timeoutMs: 8_000,
+  retries: 2,
+  consume: response => response.json(),
+});
+```
+
+Without a `consume` callback, the general HTTP wrapper's deadline ends when response headers arrive. See the [usage guide](docs/USAGE.md) for cancellation, TypeScript configuration and metrics.
+
+## Try the demo
+
+```bash
+git clone https://github.com/Stairrax/reliable-requests.git
+cd reliable-requests
+npm run demo
+```
+
+Open [localhost:4173](http://127.0.0.1:4173) and select **Simulate interruption**. Watch an unfinished answer disappear before a fresh generation is displayed.
+
+Switch to **Live local model** to connect to your own model server. The server must allow the demo's browser origin through CORS.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Start generation] --> B[Stream text]
+    B --> C{Completed?}
+    C -->|Yes| D[Done]
+    C -->|Recoverable failure| E{Retry allowed?}
+    E -->|Yes| F[Reset if partial text exists]
+    F --> A
+    E -->|No| G[Report error]
+    C -->|Terminal failure| G
+```
+
+A retry starts a **new generation**, not a continuation of the old one. Results may differ, and another request may consume more compute or incur additional charges. Automatic retries of remote model requests require explicit permission.
+
+OpenAI-compatible streams require a complete `[DONE]` event; Ollama streams require `done: true`. The library handles text-only generation and does not execute tool calls.
+
+## Compatibility
+
+| Server | Protocol | Live streaming | Live interruption recovery |
+| --- | --- | --- | --- |
+| Ollama | NDJSON | Verified | Verified |
+| LM Studio | SSE | Verified | Pending |
+| llama.cpp | SSE | Verified | Pending |
+
+Automated tests cover Node.js 18 and 22, both protocols and simulated browser flows in Chromium, Firefox and WebKit. Live checks were performed on Windows with Qwen models; they are not a guarantee of compatibility with every server version or model.
+
+See the [live test record](docs/LIVE_TESTS_2026-11-29.md) and [roadmap](ROADMAP.md) for the exact scope and remaining work.
+
+## Testing
+
+```bash
+npm ci
+npm run check
+```
+
+This runs the automated test suite and verifies the actual npm package, including TypeScript consumer checks.
+
+For an installed Ollama model (Git Bash, macOS or Linux):
+
+```bash
+MODEL_NAME=qwen2.5:0.5b npm run test:model
+MODEL_NAME=qwen2.5:0.5b npm run test:ollama:recovery
+```
+
+The recovery test deliberately cuts one local connection without stopping Ollama. Use only a local, non-billable server. PowerShell instructions are in the [usage guide](docs/USAGE.md).
+
+## Project layout
+
+```text
+reliable-requests/
+├── index.js             Public package entry
+├── index.d.ts           TypeScript declarations
+├── src/
+│   ├── index.js         General HTTP wrapper
+│   ├── local-chat.js    Model streaming and recovery
+│   ├── sse.js           Incremental stream parsers
+│   ├── stream-events.js Event validation
+│   ├── retry.js         Shared retry policy
+│   ├── endpoint.js      Endpoint validation
+│   └── metrics.js       Local stream metrics
+├── examples/            Browser demo and live model checks
+├── test/                Unit and HTTP integration tests
+├── scripts/             Browser and package checks
+└── docs/                Detailed documentation
+```
 
 ## Documentation
 
-- [Changes in 0.2.0](CHANGELOG.md) · [Release checklist](docs/RELEASING.md)
-- [Detailed usage, API, and PowerShell instructions](docs/USAGE.md)
-- [Live model checks: Ollama and LM Studio, 2026-11-29](docs/LIVE_TESTS_2026-11-29.md)
-- [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+| Guide | Description |
+| --- | --- |
+| [Usage](docs/USAGE.md) | API, configuration, errors and examples |
+| [Roadmap](ROADMAP.md) | Current progress and planned improvements |
+| [Changelog](CHANGELOG.md) | Release history |
+| [Release checklist](docs/RELEASING.md) | Package release process |
+| [Live test record](docs/LIVE_TESTS_2026-11-29.md) | Recorded model compatibility checks |
 
-**Status:** early open-source implementation. Automated tests cover Node.js 18/22 and simulated demo flows in Chromium, Firefox, and WebKit. A Windows user verified live Qwen 2.5 0.5B responses, Stop, and recovery from a deliberately cut TCP connection, plus a normal streamed llama.cpp response with Qwen 2.5 0.5B. On 2026-11-29, manual Windows checks also confirmed LM Studio text streaming with `qwen2.5-7b-instruct-uncensored` in Node.js, plus browser Stop and a subsequent completed request; see the [run record and its limits](docs/LIVE_TESTS_2026-11-29.md). Live interruption recovery with LM Studio and llama.cpp, live cross-browser inference, other models, and very long responses still need testing.
+## Contributing
+
+Issues and pull requests are welcome. Bug reports, reproducible stream failures, tests and documentation improvements are especially useful.
+
+Keep the runtime dependency-free, preserve explicit retry semantics, and read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR. For vulnerability reports, see [SECURITY.md](SECURITY.md).
 
 ## Acknowledgements
 
@@ -88,4 +200,6 @@ Thanks to [TaKeSh13](https://github.com/TaKeSh13) for helping discuss and develo
 
 ## License
 
-[MIT](LICENSE) © 2026 Stairrax. You may use, modify, and distribute this code, including in commercial and closed-source applications, provided you preserve the copyright and permission notices required by the license. The software is provided without warranty.
+[MIT](LICENSE) &copy; 2026 Stairrax.
+
+Free to use, modify and distribute, including in commercial and closed-source applications, subject to the MIT license. Provided without warranty.
