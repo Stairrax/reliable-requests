@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add `test:model:recovery` for local Ollama and OpenAI-compatible servers, including prefixed endpoints. Preserve the existing Ollama recovery command.
+- Verify the recovery CLI with real TCP connections to automated test servers for both protocols. Document live compatibility evidence and remaining checks.
+
 ## 0.2.0 — 2026-11-30
 
 - Add the public `reliable-requests` entry for HTTP requests, local model streams, metrics, and public error classes. Internal module paths are not package exports.
