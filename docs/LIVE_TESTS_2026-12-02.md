@@ -136,7 +136,37 @@ Memory diagnostics for the Node client process (MiB, GC requested at stage bound
 | After cancellations | 9.34 | 58.82 | 4.21 |
 | After final | 9.36 | 59.04 | 4.21 |
 
-The runner reported 310 samples, sampled peak heap 10.25 MiB, sampled peak RSS 58.99 MiB and sampled peak external memory 4.26 MiB. The final RSS checkpoint (59.04 MiB) exceeds the reported sampled peak because sampling precedes GC at checkpoints. These are separate observations rather than a process-wide maximum. This single bounded workload does not establish leak freedom, parallel server-side inference, or server-side cancellation. Equivalent stress runs on Ollama and LM Studio remain unverified.
+The runner reported 310 samples, sampled peak heap 10.25 MiB, sampled peak RSS 58.99 MiB and sampled peak external memory 4.26 MiB. The final RSS checkpoint (59.04 MiB) exceeds the reported sampled peak because sampling precedes GC at checkpoints. These are separate observations rather than a process-wide maximum. This single bounded workload does not establish leak freedom, parallel server-side inference, or server-side cancellation. An equivalent LM Studio stress run remains unverified.
+
+## Live model stress diagnostics — Ollama
+
+The maintainer ran the same stress CLI with protocol `ollama`, endpoint `http://127.0.0.1:11434/`, model `qwen2.5:0.5b`, Node v24.22.1 on Windows and checkout `8b87d7ad3e7dab465cebcb3ab6d22a26d2e0a32d`. The per-request deadline was 240000 ms and retries were disabled. Ollama's exact server version was not captured in this log.
+
+| Scenario | Visible characters | Deltas | First text (ms) | Elapsed (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Long 1 | 2909 | 553 | 3192 | 19269 |
+| Long 2 | 5101 | 1107 | 67 | 41794 |
+| Long 3 | 4236 | 864 | 78 | 30484 |
+| Parallel 1 | 502 | 95 | 233 | 3013 |
+| Parallel 2 | 633 | 119 | 3050 | 6470 |
+| Cancellation 1 | 9 | 1 | 266 | 268 |
+| Cancellation 2 | 1 | 1 | 51 | 53 |
+| Cancellation 3 | 1 | 1 | 58 | 58 |
+| Cancellation 4 | 1 | 1 | 45 | 46 |
+| Cancellation 5 | 1 | 1 | 45 | 46 |
+| Final | 502 | 87 | 182 | 2634 |
+
+The run reported six completions (all finish reason stop), five cancellations, eleven POST attempts, two overlapping clients, 13896 received characters and 2830 deltas. All requests reported one attempt and zero retries or resets. The five 500 ms late-event checks and final generation passed.
+
+| Stage | Heap (MiB) | RSS (MiB) | External (MiB) |
+| --- | ---: | ---: | ---: |
+| Baseline | 4.77 | 45.57 | 2.08 |
+| After sequential | 8.63 | 57.45 | 4.20 |
+| After parallel | 8.85 | 57.68 | 4.19 |
+| After cancellations | 9.27 | 58.30 | 4.21 |
+| After final | 9.28 | 58.31 | 4.23 |
+
+419 memory samples; sampled peak heap 10.16 MiB, RSS 58.30 MiB, external 4.23 MiB. Checkpoints were measured after requested GC, whereas sampled peaks exclude some post-GC measurements. This is a bounded client-process observation, not evidence of leak freedom, parallel server inference, or a controlled performance benchmark. The longer initial text latency may reflect model loading, but this was not independently measured.
 
 ## Scope
 
