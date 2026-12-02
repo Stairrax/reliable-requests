@@ -138,7 +138,7 @@ OpenAI-compatible streams require a complete `[DONE]` event; Ollama streams requ
 
 Automated tests cover Node.js 18 and 22, both protocols and simulated browser flows in Chromium, Firefox and WebKit. Live checks were performed on Windows with Qwen models; they are not a guarantee of compatibility with every server version or model.
 
-See the [live test record](docs/LIVE_TESTS_2026-11-29.md) and [roadmap](ROADMAP.md) for the exact scope and remaining work.
+See the [live test record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md) and [roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) for the exact scope and remaining work.
 
 ## Testing
 
@@ -185,16 +185,16 @@ reliable-requests/
 | [Usage](docs/USAGE.md) | API, configuration, errors and examples |
 | [Stream contract](docs/STREAM_CONTRACT.md) | Completion, retries and event ordering |
 | [Model compatibility](docs/MODEL_COMPATIBILITY.md) | Live recovery checks for both protocols |
-| [Roadmap](ROADMAP.md) | Current progress and planned improvements |
+| [Roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) | Current progress and planned improvements |
 | [Changelog](CHANGELOG.md) | Release history |
-| [Release checklist](docs/RELEASING.md) | Package release process |
-| [Live test record](docs/LIVE_TESTS_2026-11-29.md) | Recorded model compatibility checks |
+| [Release checklist](https://github.com/Stairrax/reliable-requests/blob/main/docs/RELEASING.md) | Package release process |
+| [Live test record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md) | Recorded model compatibility checks |
 
 ## Contributing
 
 Issues and pull requests are welcome. Bug reports, reproducible stream failures, tests and documentation improvements are especially useful.
 
-Keep the runtime dependency-free, preserve explicit retry semantics, and read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR. For vulnerability reports, see [SECURITY.md](SECURITY.md).
+Keep the runtime dependency-free, preserve explicit retry semantics, and read [CONTRIBUTING.md](https://github.com/Stairrax/reliable-requests/blob/main/CONTRIBUTING.md) before opening a PR. For vulnerability reports, see [SECURITY.md](https://github.com/Stairrax/reliable-requests/blob/main/SECURITY.md).
 
 ## Acknowledgements
 
