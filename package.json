@@ -13,7 +13,8 @@
     "test:ollama:recovery": "node examples/verify-ollama-recovery.mjs",
     "test:ollama:stress": "node examples/verify-ollama-stress.mjs",
     "test:package": "node scripts/verify-package.mjs",
-    "check": "npm test && npm run test:package"
+    "check": "npm test && npm run test:package",
+    "test:model:recovery": "node examples/verify-model-recovery.mjs"
   },
   "license": "MIT",
   "description": "Resilient local-model text streams with explicit reset on retry",
@@ -30,6 +31,7 @@
     "index.d.ts",
     "src/",
     "docs/USAGE.md",
+    "docs/STREAM_CONTRACT.md",
     "CHANGELOG.md"
   ],
   "repository": {

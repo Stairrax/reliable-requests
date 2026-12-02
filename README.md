@@ -156,7 +156,7 @@ MODEL_NAME=qwen2.5:0.5b npm run test:model
 MODEL_NAME=qwen2.5:0.5b npm run test:ollama:recovery
 ```
 
-The recovery test deliberately cuts one local connection without stopping Ollama. Use only a local, non-billable server. PowerShell instructions are in the [usage guide](docs/USAGE.md).
+The recovery test deliberately cuts one local connection without stopping Ollama. For LM Studio and llama.cpp, use `npm run test:model:recovery` with `MODEL_PROTOCOL=openai`, the server endpoint and exact model ID. Use only a local, non-billable server. See the [model compatibility guide](docs/MODEL_COMPATIBILITY.md) for Bash and PowerShell commands.
 
 ## Project layout
 
@@ -183,6 +183,8 @@ reliable-requests/
 | Guide | Description |
 | --- | --- |
 | [Usage](docs/USAGE.md) | API, configuration, errors and examples |
+| [Stream contract](docs/STREAM_CONTRACT.md) | Completion, retries and event ordering |
+| [Model compatibility](docs/MODEL_COMPATIBILITY.md) | Live recovery checks for both protocols |
 | [Roadmap](ROADMAP.md) | Current progress and planned improvements |
 | [Changelog](CHANGELOG.md) | Release history |
 | [Release checklist](docs/RELEASING.md) | Package release process |

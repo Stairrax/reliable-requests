@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Unify the local recovery test proxy and CLI across Ollama and OpenAI-compatible servers; preserve the original Ollama command.
+- Document and test completion markers, retry/reset ordering, cancellation, callback failures and fresh attempt metadata.
+- Verify one-choice requests and real TCP fault recovery against fake upstream servers. Live LM Studio and llama.cpp recovery is still pending.
+
 ## 0.2.0 — 2026-11-30
 
 - Add the public `reliable-requests` entry for HTTP requests, local model streams, metrics, and public error classes. Internal module paths are not package exports.
