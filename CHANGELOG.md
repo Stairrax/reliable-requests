@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 — prepared 2026-12-02
 
 - Unify the local recovery test proxy and CLI across Ollama and OpenAI-compatible servers; preserve the original Ollama command.
 - Document and test completion markers, retry/reset ordering, cancellation, callback failures and fresh attempt metadata.
 - Verify one-choice requests and real TCP fault recovery against fake upstream servers. Live LM Studio and llama.cpp recovery is still pending.
+
+- Keep fault-proxy requests text-only by forwarding only role and content fields.
+- Include the model compatibility and stream contract guides in the npm archive and verify packaged documentation links.
+- Verify archive, installed package and lockfile versions against the source manifest instead of hard-coding the previous release number.
 
 ## 0.2.0 — 2026-11-30
 
