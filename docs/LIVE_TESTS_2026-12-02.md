@@ -1,4 +1,4 @@
-# Live model recovery checks — 2026-12-02
+# Live model recovery, browser and timeout checks — 2026-12-02
 
 Manual Windows runs reported by the maintainer from Git Bash terminal output. These are real local inference servers, not the mock servers used by CI. The recovery command introduces a TCP interruption in a temporary loopback proxy without stopping the model server.
 
@@ -92,6 +92,20 @@ BROWSER_ENGINE=webkit MODEL_NAME=qwen2.5-0.5b npm run test:browser:live
 
 Playwright WebKit on Windows is not a test of Safari on macOS or iOS. The 500 ms observation is bounded and does not establish that the inference server stopped computing. No independent CORS preflight headers were captured.
 
+## Live stream phase timeouts — llama.cpp
+
+After merging PR #21, the maintainer fast-forwarded the local main checkout to `6cfa0f7472df746309bcbfa6c7f39a912b796334`. The local `npm run check` reported 109 passing tests, zero failures, and successful installed-package and TypeScript checks (nine invalid-use checks each for NodeNext and Bundler). The package still declares version 0.2.1; the timeout options are unreleased on npm.
+
+The maintainer then exercised the running llama.cpp endpoint at `http://127.0.0.1:8080/v1` with model alias `qwen2.5-0.5b`, a total deadline of 120000 ms, and two configured retries. All three scenarios reported PASS.
+
+| Scenario | First-text limit | Idle limit | First text | Elapsed | Deltas | Visible characters | Completed | Error |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Normal | 15000 ms | 5000 ms | 174 ms | 22588 ms | 724 | 3370 | Yes | None |
+| First text | 10 ms | 5000 ms | — | 20 ms | 0 | 0 | No | STREAM_TIMEOUT / first-text |
+| Idle | 15000 ms | 1 ms | 153 ms | 170 ms | 1 | 4 | No | STREAM_TIMEOUT / idle |
+
+Each scenario reported one attempt, zero retries and zero resets. The idle timeout retained four visible characters. The measurements use the library metrics rather than independent network timestamps; the intentionally tiny phase limits demonstrate the error paths, not realistic production settings or precise timer accuracy. The server was not deliberately stalled. This is a single set of manual runs, not a latency benchmark or proof of server-side cancellation. Equivalent live phase-timeout runs on Ollama and LM Studio remain unverified.
+
 ## Scope
 
-Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge, Chrome, Firefox and WebKit configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Wider browser/platform coverage, server-specific CORS configuration, timeout and stress checks remain separate tasks.
+Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge, Chrome, Firefox and WebKit configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Wider browser/platform coverage, server-specific CORS configuration, live phase-timeout checks on Ollama and LM Studio, and further stress checks remain separate tasks.
