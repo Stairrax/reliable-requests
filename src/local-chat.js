@@ -14,6 +14,18 @@ import {
 export { InvalidStreamEventError } from './stream-events.js';
 export { StreamLineTooLongError, StreamEventTooLongError } from './sse.js';
 
+export class StreamTimeoutError extends Error {
+  constructor(phase, timeoutMs) {
+    super(phase === 'first-text'
+      ? 'No model text arrived within ' + timeoutMs + ' ms'
+      : 'No further model text arrived within ' + timeoutMs + ' ms');
+    this.name = 'StreamTimeoutError';
+    this.code = 'STREAM_TIMEOUT';
+    this.phase = phase;
+    this.timeoutMs = timeoutMs;
+  }
+}
+
 export class StreamInterruptedError extends Error {
   constructor(message = 'The model stream ended before completion') {
     super(message);
@@ -186,6 +198,8 @@ export async function streamLocalChat({
   model,
   messages,
   timeoutMs = 120_000,
+  firstTextTimeoutMs,
+  idleTimeoutMs,
   retries = 2,
   signal,
   onEvent,
@@ -203,6 +217,11 @@ export async function streamLocalChat({
   }
   if (typeof onEvent !== 'function') throw new TypeError('onEvent is required');
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) throw new RangeError('invalid timeoutMs');
+  for (const [name, value] of Object.entries({ firstTextTimeoutMs, idleTimeoutMs })) {
+    if (value !== undefined && (!Number.isSafeInteger(value) || value <= 0 || value > 2_147_483_647)) {
+      throw new RangeError(name + ' must be a positive integer no greater than 2147483647');
+    }
+  }
   if (!Number.isSafeInteger(retries) || retries < 0) throw new RangeError('invalid retries');
   if (!Number.isSafeInteger(maxLineChars) || maxLineChars < 1 || maxLineChars > HARD_MAX_LINE_CHARS) {
     throw new RangeError('maxLineChars must be an integer between 1 and 4194304');
@@ -242,13 +261,46 @@ export async function streamLocalChat({
     controller.abort();
   }, timeoutMs);
   const remainingMs = () => timeoutMs - (performance.now() - started);
+  let phaseTimer;
+  let phaseDeadline = null;
+  let phaseFailure;
+  let phase;
+  let phaseLimit;
+  const clearPhase = () => {
+    clearTimeout(phaseTimer);
+    phaseDeadline = null;
+  };
+  const expirePhase = () => {
+    if (controller.signal.aborted || phaseDeadline === null) return;
+    const remaining = phaseDeadline - performance.now();
+    if (remaining > 0) {
+      phaseTimer = setTimeout(expirePhase, Math.ceil(remaining));
+      return;
+    }
+    phaseFailure = new StreamTimeoutError(phase, phaseLimit);
+    clearPhase();
+    controller.abort();
+  };
+  const armPhase = (name, limit) => {
+    clearPhase();
+    if (limit === undefined) return;
+    phase = name;
+    phaseLimit = limit;
+    phaseDeadline = performance.now() + limit;
+    phaseTimer = setTimeout(expirePhase, limit);
+  };
   const checkDeadline = () => {
     if (expired || remainingMs() <= 0) {
       expired = true;
       controller.abort();
       throw new RequestTimeoutError(timeoutMs);
     }
+    if (phaseFailure) throw phaseFailure;
     if (controller.signal.aborted) throw abortError();
+    if (phaseDeadline !== null && performance.now() >= phaseDeadline) {
+      expirePhase();
+      if (phaseFailure) throw phaseFailure;
+    }
   };
   let callbackFailed = false;
   const emit = event => {
@@ -268,6 +320,7 @@ export async function streamLocalChat({
       emit({ type: 'attempt', attempt });
       try {
         checkDeadline();
+        armPhase('first-text', firstTextTimeoutMs);
         const remaining = Math.max(1, Math.ceil(remainingMs()));
         const finishReason = await reliableRequest(url, {
           method: 'POST',
@@ -299,20 +352,26 @@ export async function streamLocalChat({
             checkDeadline,
             markNetworkError: phase => { networkPhase = phase; },
             onText(text) {
+              checkDeadline();
+              armPhase('idle', idleTimeoutMs);
               partial = true;
               emit({ type: 'delta', attempt, text });
             },
           }),
         });
         checkDeadline();
+        clearPhase();
         const completion = finishReason === null ? {} : { finishReason };
         emit({ type: 'done', attempt, ...completion });
         return { attempts: attempt, ...completion };
       } catch (error) {
-        if (callbackFailed) throw error;
-        if (expired || error instanceof RequestTimeoutError) throw new RequestTimeoutError(timeoutMs);
-        if (controller.signal.aborted) throw abortError();
-        checkDeadline();
+        try {
+          if (callbackFailed) throw error;
+          if (expired || error instanceof RequestTimeoutError) throw new RequestTimeoutError(timeoutMs);
+          checkDeadline();
+        } finally {
+          clearPhase();
+        }
         if (attempt > retries || error?.name === 'AbortError') throw error;
         if (!shouldRetryStream(error, attempt, networkPhase, shouldRetryError)) throw error;
 
@@ -335,6 +394,7 @@ export async function streamLocalChat({
       }
     }
   } finally {
+    clearPhase();
     clearTimeout(timer);
     signal?.removeEventListener('abort', callerAbort);
     controller.abort();

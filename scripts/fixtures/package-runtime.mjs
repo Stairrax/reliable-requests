@@ -5,7 +5,7 @@ import * as api from 'reliable-requests';
 assert.deepEqual(Object.keys(api).sort(), [
   'HttpError', 'InvalidStreamEventError', 'ModelRedirectError',
   'RequestTimeoutError', 'StreamEventTooLongError', 'StreamInterruptedError',
-  'StreamLineTooLongError', 'UnsupportedModelOutputError',
+  'StreamLineTooLongError', 'StreamTimeoutError', 'UnsupportedModelOutputError',
   'createStreamMetrics', 'reliableRequest', 'streamLocalChat',
 ].sort());
 await assert.rejects(import('reliable-requests/src/index.js'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
@@ -33,11 +33,17 @@ try {
   assert.equal(await api.reliableRequest(endpoint, { consume: response => response.text() }), 'ready');
   await assert.rejects(api.reliableRequest(endpoint + '/missing'), error =>
     error instanceof api.HttpError && error.status === 404 && error.attempts === 1);
+  await assert.rejects(api.streamLocalChat({
+    endpoint, model: 'fixture', messages: [], firstTextTimeoutMs: 30,
+    fetchImpl: async () => new Promise(() => {}), onEvent() {},
+  }), error => error instanceof api.StreamTimeoutError && error.code === 'STREAM_TIMEOUT' &&
+    error.phase === 'first-text' && error.timeoutMs === 30);
   for (const protocol of ['ollama', 'openai']) {
     let answer = '';
     const metrics = api.createStreamMetrics();
     const result = await api.streamLocalChat({
       endpoint, protocol, model: 'fixture', messages: [{ role: 'user', content: 'Hello' }],
+      firstTextTimeoutMs: 5000, idleTimeoutMs: 5000,
       onEvent(event) {
         metrics.record(event);
         if (event.type === 'reset') answer = '';
