@@ -46,6 +46,17 @@ MODEL_PROTOCOL=openai MODEL_ENDPOINT=http://127.0.0.1:1234/v1 MODEL_NAME=qwen2.5
 MODEL_PROTOCOL=openai MODEL_ENDPOINT=http://127.0.0.1:8080/v1 MODEL_NAME=qwen2.5-0.5b MODEL_TIMEOUT_MS=300000 npm run test:model:recovery
 ```
 
+## Live browser check — Microsoft Edge
+
+The maintainer used Microsoft Edge on Windows (exact browser version not recorded), with the demo at `http://127.0.0.1:4173` and llama.cpp at `http://127.0.0.1:8080/v1`. The demo used the OpenAI-compatible protocol and model alias `qwen2.5-0.5b`. Results were transcribed from screenshots, not automated browser runs.
+
+| Scenario | Client status | Attempts | Retries | Resets | Visible characters | First text | Elapsed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stop during generation | Stopped / Cancelled by user | 1 | 0 | 0 | 637 | 135 ms | 3891 ms |
+| New request after Stop | Completed / Response completed | 1 | 0 | 0 | 34 | 120 ms | 402 ms |
+
+The first two unsuccessful connection attempts used the wrong protocol or port. With the corrected configuration, cross-origin streaming worked, client cancellation was observed, and a subsequent request completed normally. No independent CORS preflight header capture or server-side cancellation measurement was provided. The second answer did not follow its one-word instruction; model answer quality is outside the transport test.
+
 ## Scope
 
-Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Live browser matrix, timeout and stress checks remain separate tasks.
+Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge configuration, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Live browser matrix, timeout and stress checks remain separate tasks.
