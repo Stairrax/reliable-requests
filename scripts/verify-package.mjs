@@ -30,7 +30,12 @@ streamLocalChat({ endpoint: 'http://localhost', model: 'x', messages: [] });`, 2
 createStreamMetrics().snapshot().attempts = 2;`, 2540],
 ];
 try {
+  const source = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+  const lock = JSON.parse(await readFile(path.join(root, 'package-lock.json'), 'utf8'));
+  assert.equal(lock.version, source.version);
+  assert.equal(lock.packages[''].version, source.version);
   const [packed] = JSON.parse(npm(['pack', '--json', '--ignore-scripts', '--pack-destination', temporary], root));
+  assert.equal(packed.version, source.version);
   const paths = packed.files.map(file => file.path);
   const requiredFiles = ['index.js', 'index.d.ts', 'package.json', 'README.md', 'LICENSE', 'docs/USAGE.md', 'docs/STREAM_CONTRACT.md', 'docs/MODEL_COMPATIBILITY.md', 'CHANGELOG.md'];
   for (const required of requiredFiles) {
@@ -54,7 +59,7 @@ try {
   npm(['install', path.join(temporary, packed.filename), '--ignore-scripts', '--no-audit', '--no-fund', '--package-lock=false'], consumer);
   const installed = path.join(consumer, 'node_modules', 'reliable-requests');
   const metadata = JSON.parse(await readFile(path.join(installed, 'package.json'), 'utf8'));
-  assert.equal(metadata.version, '0.2.0');
+  assert.equal(metadata.version, source.version);
   assert.equal(metadata.license, 'MIT');
   assert.equal(Object.keys(metadata.dependencies || {}).length, 0);
   assert.equal(Object.keys(metadata.optionalDependencies || {}).length, 0);
