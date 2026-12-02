@@ -12,6 +12,29 @@ Compatibility depends on the server's streaming protocol, not the model family. 
 
 These are limited observations, not certification of every server version or model. See [the recorded live checks](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md), [the December 2 recovery results](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) and [the roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md). Automated fake-server checks verify both protocols and the recovery command without loading a model.
 
+## Additional Windows observations
+
+| Server | First-text and idle deadlines | Bounded stress workload |
+| --- | --- | --- |
+| Ollama | Passed | Default profile passed |
+| llama.cpp | Passed | Default profile passed |
+| LM Studio | Passed | Reduced profile passed; default profile timed out |
+
+Live llama.cpp cross-origin streaming, client Stop and a new request passed in Edge, Chrome, Playwright Firefox and WebKit. Playwright WebKit on Windows does not verify Safari on Apple platforms. The recorded workload does not establish server-side cancellation, leak freedom or production performance.
+
+## Browser CORS diagnostics
+
+A browser origin includes scheme, host and port. The demo at `http://127.0.0.1:4173` and a model endpoint on another port are different origins. A JSON POST generally requires a successful CORS preflight. For an OpenAI-compatible local server, inspect it without generating text:
+
+```bash
+curl -i --max-time 10 -X OPTIONS http://127.0.0.1:1234/v1/chat/completions \
+  -H "Origin: http://127.0.0.1:4173" \
+  -H "Access-Control-Request-Method: POST" \
+  -H "Access-Control-Request-Headers: content-type"
+```
+
+For llama.cpp substitute its port; for Ollama use `http://127.0.0.1:11434/api/chat`. A successful preflight should permit the demo origin, POST and the requested headers. Actual responses must also permit the origin. Curl itself does not enforce browser CORS, and a successful preflight alone does not establish live browser compatibility. Check the browser network panel and the server's own CORS settings if the request fails. Keep servers bound to loopback and prefer narrowly scoped allowed origins rather than disabling browser security or exposing the server to the network.
+
 ## Run the same recovery check against your server
 
 Run these commands from a repository checkout after `npm ci`. Test helpers are not shipped in the npm package. Start your local server and load a text chat model first. Use the exact model ID reported by that server.

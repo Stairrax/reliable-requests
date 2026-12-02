@@ -136,9 +136,9 @@ OpenAI-compatible streams require a complete `[DONE]` event; Ollama streams requ
 | LM Studio | SSE | Verified | Verified |
 | llama.cpp | SSE | Verified | Verified |
 
-Automated tests cover Node.js 18 and 22, both protocols and simulated browser flows in Chromium, Firefox and WebKit. Live checks were performed on Windows with Qwen models; they are not a guarantee of compatibility with every server version or model.
+Automated tests cover Node.js 18 and 22, both protocols and simulated browser flows in Chromium, Firefox and WebKit. On Windows, live phase-timeout checks passed on all three servers, live llama.cpp browser checks passed in Edge, Chrome, Playwright Firefox and WebKit, and bounded stress checks passed on Ollama and llama.cpp and under a reduced profile on LM Studio (the default profile timed out). These are limited observations with Qwen models, not a guarantee of compatibility with every server, browser or model.
 
-See the [November 29 live test record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md), [December 2 recovery results](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) and [roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) for the exact scope and remaining work.
+See the [November 29 live test record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md), [December 2 recovery, browser, timeout and stress results](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) and [roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) for the exact scope and remaining work.
 
 ## Testing
 

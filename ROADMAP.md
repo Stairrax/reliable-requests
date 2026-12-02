@@ -13,6 +13,7 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 - [x] Shared TCP fault injector and CLI for both protocols, verified against fake servers
 - [x] Document completion and retry/reset event ordering and test the stream contract
 - [x] Optional no-telemetry stream metrics
+- [x] Optional first-text and idle timeouts with terminal phase errors
 - [x] MIT license and contributor guidance
 
 ## Live validation and remaining work
@@ -26,6 +27,9 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 - [x] Observe successful cross-origin llama.cpp streaming in the four tested Windows browser configurations
 - [ ] Capture CORS preflight headers and document server-specific CORS behavior for local inference servers
 - [x] Bound unfinished protocol lines and verify limits with stress tests
+- [x] Verify first-text and idle timeout error paths on the three tested local servers
+- [x] Verify bounded sequential, overlapping-client and cancellation stress scenarios on Ollama and llama.cpp and a reduced workload on LM Studio
+- [ ] Verify full-size LM Studio workload within a suitable deadline; the first default-profile run timed out
 - [ ] Exercise extreme payload sizes and very long generations
 - [ ] Check large answers and slower CPU inference
 - [ ] Get feedback from outside developers
