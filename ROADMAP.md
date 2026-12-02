@@ -25,7 +25,7 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 - [x] Verify live llama.cpp streaming, client Stop and a new request on Windows in Edge, Chrome, Playwright Firefox 142.0.1 and WebKit 26.0 ([2026-12-02 run record](docs/LIVE_TESTS_2026-12-02.md))
 - [ ] Extend live checks to Safari on macOS/iOS and other server/platform combinations
 - [x] Observe successful cross-origin llama.cpp streaming in the four tested Windows browser configurations
-- [ ] Capture CORS preflight headers and document server-specific CORS behavior for local inference servers
+- [x] Capture CORS preflight headers for all three tested local servers, including LM Studio before and after enabling CORS
 - [x] Bound unfinished protocol lines and verify limits with stress tests
 - [x] Verify first-text and idle timeout error paths on the three tested local servers
 - [x] Verify bounded sequential, overlapping-client and cancellation stress scenarios on Ollama and llama.cpp and a reduced workload on LM Studio

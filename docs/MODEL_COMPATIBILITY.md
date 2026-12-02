@@ -35,6 +35,17 @@ curl -i --max-time 10 -X OPTIONS http://127.0.0.1:1234/v1/chat/completions \
 
 For llama.cpp substitute its port; for Ollama use `http://127.0.0.1:11434/api/chat`. A successful preflight should permit the demo origin, POST and the requested headers. Actual responses must also permit the origin. Curl itself does not enforce browser CORS, and a successful preflight alone does not establish live browser compatibility. Check the browser network panel and the server's own CORS settings if the request fails. Keep servers bound to loopback and prefer narrowly scoped allowed origins rather than disabling browser security or exposing the server to the network.
 
+### Recorded preflight results (2026-12-02)
+
+| Server/configuration | HTTP status | Allow-Origin | Allow-Headers | POST allowed |
+| --- | --- | --- | --- | --- |
+| Ollama | 204 | http://127.0.0.1:4173 | Includes Content-Type | Yes |
+| LM Studio before enabling CORS | 400 | Absent | Absent | Not confirmed |
+| LM Studio after enabling CORS | 200 | * | * | Yes |
+| llama.cpp | 200 | http://127.0.0.1:4173 | * | Yes |
+
+llama.cpp also returned Access-Control-Allow-Credentials: true. Wildcard header permissions are sufficient for the tested non-credentialed JSON request; credentialed requests have additional CORS requirements. The observed origin values do not prove that other origins are denied. These are configuration-specific observations, not universal server defaults. The separate live browser checks are recorded in the [December 2 results](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md).
+
 ## Run the same recovery check against your server
 
 Run these commands from a repository checkout after `npm ci`. Test helpers are not shipped in the npm package. Start your local server and load a text chat model first. Use the exact model ID reported by that server.

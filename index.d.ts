@@ -41,6 +41,8 @@ export interface StreamLocalChatOptions {
   model: string;
   messages: ChatMessage[];
   timeoutMs?: number;
+  firstTextTimeoutMs?: number;
+  idleTimeoutMs?: number;
   retries?: number;
   signal?: AbortSignal;
   onEvent: (event: StreamEvent) => void;
@@ -91,6 +93,15 @@ export class HttpError extends Error {
   status: number;
   response: Response;
   attempts: number;
+}
+
+export type StreamTimeoutPhase = 'first-text' | 'idle';
+
+export class StreamTimeoutError extends Error {
+  constructor(phase: StreamTimeoutPhase, timeoutMs: number);
+  code: 'STREAM_TIMEOUT';
+  phase: StreamTimeoutPhase;
+  timeoutMs: number;
 }
 
 export class StreamInterruptedError extends Error {

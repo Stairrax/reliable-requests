@@ -2,7 +2,7 @@ import {
   reliableRequest, streamLocalChat, createStreamMetrics,
   HttpError, RequestTimeoutError, StreamInterruptedError, ModelRedirectError,
   UnsupportedModelOutputError, InvalidStreamEventError,
-  StreamLineTooLongError, StreamEventTooLongError,
+  StreamLineTooLongError, StreamEventTooLongError, StreamTimeoutError, type StreamTimeoutPhase,
   type StreamEvent, type StreamResult, type FetchImplementation,
 } from 'reliable-requests';
 
@@ -20,6 +20,7 @@ const result: StreamResult = await streamLocalChat({
   endpoint: new URL('http://localhost:11434'), protocol: 'ollama', model: 'fixture',
   messages: [{ role: 'user', content: text }],
   signal: new AbortController().signal,
+  firstTextTimeoutMs: 5000, idleTimeoutMs: 1000,
   headers: new Headers(), maxLineChars: 1024, maxEventChars: 2048,
   fetchImpl, allowRemoteRetries: false,
   shouldRetryError(error, context) {
@@ -48,7 +49,9 @@ metrics.finish();
 const first: number | null = metrics.snapshot().timeToFirstDeltaMs;
 const errors: Error[] = [
   new HttpError(response, 1), new RequestTimeoutError(1000),
-  new StreamInterruptedError(), new ModelRedirectError(), new UnsupportedModelOutputError(),
+  new StreamTimeoutError('idle', 1000), new StreamInterruptedError(), new ModelRedirectError(), new UnsupportedModelOutputError(),
   new InvalidStreamEventError('openai'), new StreamLineTooLongError(100), new StreamEventTooLongError(200),
 ];
 const code: 'HTTP_ERROR' = new HttpError(response, 1).code;
+const phase: StreamTimeoutPhase = new StreamTimeoutError('first-text', 100).phase;
+const timeoutCode: 'STREAM_TIMEOUT' = new StreamTimeoutError('idle', 100).code;

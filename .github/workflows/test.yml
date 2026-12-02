@@ -2,7 +2,7 @@ name: Test
 
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main, 'feat/**', 'test/**', 'docs/**']
   pull_request:
 
 jobs:

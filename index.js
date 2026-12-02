@@ -2,6 +2,7 @@ export { reliableRequest, RequestTimeoutError, HttpError } from './src/index.js'
 export {
   streamLocalChat,
   StreamInterruptedError,
+  StreamTimeoutError,
   ModelRedirectError,
   UnsupportedModelOutputError,
   InvalidStreamEventError,

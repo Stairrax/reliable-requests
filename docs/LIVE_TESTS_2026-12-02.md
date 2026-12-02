@@ -245,6 +245,17 @@ An OPTIONS request to `http://127.0.0.1:11434/api/chat` with origin `http://127.
 
 The response permits the tested origin, method and header. It does not establish that other origins are denied or that an actual browser POST completes. No additional generation was performed in this check.
 
+## CORS preflight — llama.cpp
+
+An OPTIONS request to `http://127.0.0.1:8080/v1/chat/completions` with origin `http://127.0.0.1:4173`, requested method POST and requested header content-type returned HTTP 200 OK, Server: llama.cpp, and an empty response body.
+
+- Access-Control-Allow-Origin: http://127.0.0.1:4173
+- Access-Control-Allow-Credentials: true
+- Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS
+- Access-Control-Allow-Headers: *
+
+These headers permit the tested non-credentialed JSON preflight. Credentialed requests have additional requirements; the observed origin does not establish that other origins are denied. Separate earlier live browser checks on llama.cpp succeeded. This completes the planned preflight header capture on the three tested configurations, without establishing universal CORS behavior.
+
 ## Scope
 
-Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge, Chrome, Firefox and WebKit configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Wider browser/platform coverage, server-specific CORS configuration, and further stress checks remain separate tasks.
+Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge, Chrome, Firefox and WebKit configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Wider browser/platform coverage, other CORS configurations, and further stress checks remain separate tasks.
