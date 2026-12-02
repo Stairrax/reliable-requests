@@ -24,7 +24,7 @@ Optional real-model runs remain documented in the usage guide. Live forced inter
 
 ## Automated releases with npm Trusted Publishing
 
-The `.github/workflows/publish.yml` workflow validates a stable GitHub Release, checks that its tag equals `v` plus the package version and that its commit is on main, runs `npm run check`, and prepares an archive. Only the release publication job receives OIDC permission. It verifies the archive checksum and publishes the archive to npm with provenance. Pull requests and manual workflow dispatches validate the package without publishing. Prereleases are excluded.
+The `.github/workflows/publish.yml` workflow validates a stable GitHub Release, checks that its tag equals `v` plus the package version and that its commit is on main, runs `npm run check`, and prepares an archive. Only the release publication job receives OIDC permission. It verifies the archive checksum and publishes the archive to npm with provenance. Pull requests and ordinary manual workflow dispatches validate the package without publishing. An explicitly confirmed manual dispatch on main can publish the existing latest stable GitHub Release; prereleases are excluded. Both publication paths share a concurrency group and refuse versions already published or older than an existing stable npm version.
 
 After this workflow is merged into main, configure the package on npmjs.com under Settings → Trusted publishing:
 
@@ -44,7 +44,11 @@ For each new stable version:
 3. Create and publish a GitHub Release with a matching new tag (for example v0.2.2), targeting the verified main commit.
 4. Check the Publish npm package workflow and verify the new version on the registry. Confirm the published archive by installing it in a fresh consumer.
 
-Do not recreate an old release or reuse an already published npm version. A manual workflow dispatch is validation only. An unsuccessful publish must be investigated in GitHub Actions; do not assume the release reached npm.
+Do not recreate an old release or reuse an already published npm version. A manual workflow dispatch with publication unchecked is validation only. An unsuccessful publish must be investigated in GitHub Actions; do not assume the release reached npm.
+
+### Retry an unpublished stable release using GitHub Actions
+
+If the release event did not start a run, open the Publish npm package workflow, choose Run workflow on main, enter the existing version without `v` and check Publish the verified existing release to npm. The workflow requires the latest published stable GitHub Release, checks out its unchanged tag, verifies the manifest and main ancestry, and confirms that the package source files match the workflow's main commit. It revalidates the package and checks the registry before publication. Leave the checkbox unchecked for validation only. Do not move or recreate the tag. The OIDC provenance identifies the main workflow invocation; the verified archive is built from the release tag. The workflow filename and trusted-publisher settings remain unchanged.
 
 ## Manual fallback
 
