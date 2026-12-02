@@ -68,6 +68,30 @@ The maintainer repeated the llama.cpp browser cancellation and next-request scen
 
 Cross-origin streaming and client cancellation worked in this reported configuration. The short response was longer than requested, which is not a transport failure. Server-side cancellation and independent CORS header capture were not measured.
 
+## Automated live browser checks — Playwright
+
+The maintainer ran the new opt-in browser test against the same llama.cpp model and endpoint on Windows, with Node.js v24.22.1 and checkout `03068fd57ffd2f3845f7f0c31e3597f8426d294d` (PR #20). Each engine used a temporary loopback demo origin and actual HTTP requests to the model server, without response interception.
+
+| Engine | Scenario | Attempts | Retries | Resets | Visible characters | First text | Elapsed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Firefox 142.0.1 | Stop after visible text | 1 | 0 | 0 | 4 | 323 ms | 324 ms |
+| Firefox 142.0.1 | New request after Stop | 1 | 0 | 0 | 57 | 156 ms | 879 ms |
+| WebKit 26.0 | Stop after visible text | 1 | 0 | 0 | 4 | 188 ms | 191 ms |
+| WebKit 26.0 | New request after Stop | 1 | 0 | 0 | 34 | 142 ms | 427 ms |
+
+Both engines reported PASS for live cross-origin streaming, client cancellation, unchanged visible output for 500 ms after Stop, and completion of a fresh request. The script also checked one POST per generation and no page errors. The test is opt-in and does not download model weights.
+
+Reproduce with a running llama.cpp server and the optional Playwright installation:
+
+```bash
+npm install --no-save --package-lock=false playwright@1.56.1
+npx playwright install firefox webkit
+BROWSER_ENGINE=firefox MODEL_NAME=qwen2.5-0.5b npm run test:browser:live
+BROWSER_ENGINE=webkit MODEL_NAME=qwen2.5-0.5b npm run test:browser:live
+```
+
+Playwright WebKit on Windows is not a test of Safari on macOS or iOS. The 500 ms observation is bounded and does not establish that the inference server stopped computing. No independent CORS preflight headers were captured.
+
 ## Scope
 
-Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge and Chrome configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Live browser matrix, timeout and stress checks remain separate tasks.
+Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge, Chrome, Firefox and WebKit configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Wider browser/platform coverage, server-specific CORS configuration, timeout and stress checks remain separate tasks.
