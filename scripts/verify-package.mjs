@@ -32,12 +32,21 @@ createStreamMetrics().snapshot().attempts = 2;`, 2540],
 try {
   const [packed] = JSON.parse(npm(['pack', '--json', '--ignore-scripts', '--pack-destination', temporary], root));
   const paths = packed.files.map(file => file.path);
-  const requiredFiles = ['index.js', 'index.d.ts', 'package.json', 'README.md', 'LICENSE', 'docs/USAGE.md', 'docs/STREAM_CONTRACT.md', 'CHANGELOG.md'];
+  const requiredFiles = ['index.js', 'index.d.ts', 'package.json', 'README.md', 'LICENSE', 'docs/USAGE.md', 'docs/STREAM_CONTRACT.md', 'docs/MODEL_COMPATIBILITY.md', 'CHANGELOG.md'];
   for (const required of requiredFiles) {
     assert.ok(paths.includes(required), `Missing ${required}`);
   }
   for (const file of paths) {
     assert.ok(requiredFiles.includes(file) || /^src\/[^/]+\.js$/.test(file), `Unexpected package file: ${file}`);
+  }
+  for (const file of requiredFiles.filter(file => file.endsWith('.md'))) {
+    const markdown = await readFile(path.join(root, file), 'utf8');
+    for (const match of markdown.matchAll(/\]\(([^\s)]+)\)/g)) {
+      const target = match[1].split('#')[0];
+      if (!target || /^[a-z][a-z\d+.-]*:/i.test(target)) continue;
+      const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), target));
+      assert.ok(paths.includes(resolved), `Broken package link in ${file}: ${target}`);
+    }
   }
   const consumer = path.join(temporary, 'consumer');
   await mkdir(consumer);
