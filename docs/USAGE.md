@@ -283,10 +283,10 @@ The design was informed by a timeout fix in [helper-with-conspects](https://gith
 
 Version **0.2.0** is published on npm under MIT. The API is still early; review the [changelog](../CHANGELOG.md) when upgrading.
 
-- [CONTRIBUTING.md](../CONTRIBUTING.md) — how to run tests and propose changes
-- [ROADMAP.md](../ROADMAP.md) — steps before the first release
+- [CONTRIBUTING.md](https://github.com/Stairrax/reliable-requests/blob/main/CONTRIBUTING.md) — how to run tests and propose changes
+- [ROADMAP.md](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) — current progress and planned improvements
 - [GitHub Issues](https://github.com/Stairrax/reliable-requests/issues) — bug reports and features; remove access tokens and private prompts
-- [SECURITY.md](../SECURITY.md) — security disclosure guidance
+- [SECURITY.md](https://github.com/Stairrax/reliable-requests/blob/main/SECURITY.md) — security disclosure guidance
 
 Node 18 and 22 are tested in CI. Real installed models and different browsers still need hands-on verification; passing automation does not prove universal compatibility.
 
