@@ -37,7 +37,7 @@ reliable-requests makes recovery explicit: when a retry starts a new generation 
 
 - 🔄 Automatic restart of interrupted text streams with an explicit reset event
 - 🔌 Ollama NDJSON and OpenAI-compatible SSE support
-- ⏱️ Shared total deadline, cancellation and jittered retries with Retry-After support
+- ⏱️ Shared total deadline, optional first-text and idle deadlines, cancellation and jittered retries with Retry-After support
 - 🧩 Incremental parsing of multiline SSE events and fragmented UTF-8
 - 🛡️ Bounded protocol line and event sizes
 - 📊 Optional local stream metrics without telemetry

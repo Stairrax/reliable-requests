@@ -1,8 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — prepared 2026-12-02
 
 - Add optional first-text and text-idle deadlines for model streams with a distinct public `StreamTimeoutError`, leaving existing timeout and retry behavior unchanged when omitted.
+- Include TypeScript declarations and package consumer checks for the new timeout options and error.
+- Add optional live browser verification with Stop, late-event checks and a subsequent completed generation.
+- Add bounded cross-protocol model stress diagnostics, including a reduced profile for slower models, overlapping clients, repeated cancellations and client memory observations.
+- Record manual Windows recovery, phase-timeout and CORS preflight observations on Ollama, LM Studio and llama.cpp. Default stress runs passed on Ollama and llama.cpp; LM Studio passed the reduced workload after a default-profile timeout.
+- Add release-only npm trusted publishing validation and archive verification, with no publishing on pull requests.
+- Run core CI on test and documentation branches.
 
 ## 0.2.1 — prepared 2026-12-02
 
