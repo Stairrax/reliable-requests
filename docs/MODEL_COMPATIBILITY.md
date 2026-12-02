@@ -7,10 +7,44 @@ Compatibility depends on the server's streaming protocol, not the model family. 
 | Server | Protocol | Recorded live model | Normal response | Forced-disconnect recovery |
 | --- | --- | --- | --- | --- |
 | Ollama | `ollama` | `qwen2.5:0.5b` | Passed on Windows | Passed on Windows |
-| LM Studio | `openai` | `qwen2.5-7b-instruct-uncensored` | Passed in Node and browser on Windows | Pending live run |
-| llama.cpp | `openai` | Qwen 2.5 0.5B | Passed on Windows, build 12212 | Pending live run |
+| LM Studio | `openai` | `qwen2.5-7b-instruct-uncensored` | Passed in Node and browser on Windows | Passed on Windows (2026-12-02) |
+| llama.cpp | `openai` | Qwen 2.5 0.5B | Passed on Windows, build 12212 | Passed on Windows (2026-12-02) |
 
-These are limited observations, not certification of every server version or model. See [the recorded live checks](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md) and [the roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md). Automated fake-server checks verify both protocols and the recovery command without loading a model.
+These are limited observations, not certification of every server version or model. See [the recorded live checks](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md), [the December 2 recovery results](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) and [the roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md). Automated fake-server checks verify both protocols and the recovery command without loading a model.
+
+## Additional Windows observations
+
+| Server | First-text and idle deadlines | Bounded stress workload |
+| --- | --- | --- |
+| Ollama | Passed | Default profile passed |
+| llama.cpp | Passed | Default profile passed |
+| LM Studio | Passed | Reduced profile passed; default profile timed out |
+
+Live llama.cpp cross-origin streaming, client Stop and a new request passed in Edge, Chrome, Playwright Firefox and WebKit. Playwright WebKit on Windows does not verify Safari on Apple platforms. The recorded workload does not establish server-side cancellation, leak freedom or production performance.
+
+## Browser CORS diagnostics
+
+A browser origin includes scheme, host and port. The demo at `http://127.0.0.1:4173` and a model endpoint on another port are different origins. A JSON POST generally requires a successful CORS preflight. For an OpenAI-compatible local server, inspect it without generating text:
+
+```bash
+curl -i --max-time 10 -X OPTIONS http://127.0.0.1:1234/v1/chat/completions \
+  -H "Origin: http://127.0.0.1:4173" \
+  -H "Access-Control-Request-Method: POST" \
+  -H "Access-Control-Request-Headers: content-type"
+```
+
+For llama.cpp substitute its port; for Ollama use `http://127.0.0.1:11434/api/chat`. A successful preflight should permit the demo origin, POST and the requested headers. Actual responses must also permit the origin. Curl itself does not enforce browser CORS, and a successful preflight alone does not establish live browser compatibility. Check the browser network panel and the server's own CORS settings if the request fails. Keep servers bound to loopback and prefer narrowly scoped allowed origins rather than disabling browser security or exposing the server to the network.
+
+### Recorded preflight results (2026-12-02)
+
+| Server/configuration | HTTP status | Allow-Origin | Allow-Headers | POST allowed |
+| --- | --- | --- | --- | --- |
+| Ollama | 204 | http://127.0.0.1:4173 | Includes Content-Type | Yes |
+| LM Studio before enabling CORS | 400 | Absent | Absent | Not confirmed |
+| LM Studio after enabling CORS | 200 | * | * | Yes |
+| llama.cpp | 200 | http://127.0.0.1:4173 | * | Yes |
+
+llama.cpp also returned Access-Control-Allow-Credentials: true. Wildcard header permissions are sufficient for the tested non-credentialed JSON request; credentialed requests have additional CORS requirements. The observed origin values do not prove that other origins are denied. These are configuration-specific observations, not universal server defaults. The separate live browser checks are recorded in the [December 2 results](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md).
 
 ## Run the same recovery check against your server
 
