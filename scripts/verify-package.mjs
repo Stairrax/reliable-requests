@@ -26,6 +26,10 @@ const value: string = await reliableRequest('http://localhost', { consume: respo
 reliableRequest(new Request('http://localhost'));`, 2345],
   ['callback', `import { streamLocalChat } from 'reliable-requests';
 streamLocalChat({ endpoint: 'http://localhost', model: 'x', messages: [] });`, 2345],
+  ['phase-timeout', `import { streamLocalChat } from 'reliable-requests';
+streamLocalChat({ endpoint: 'http://localhost', model: 'x', messages: [], idleTimeoutMs: '100', onEvent() {} });`, 2322],
+  ['timeout-phase', `import { StreamTimeoutError } from 'reliable-requests';
+new StreamTimeoutError('headers', 100);`, 2345],
   ['readonly', `import { createStreamMetrics } from 'reliable-requests';
 createStreamMetrics().snapshot().attempts = 2;`, 2540],
 ];

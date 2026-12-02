@@ -26,7 +26,7 @@ A completion reason is metadata, not a substitute for the completion marker. A s
 | Invalid UTF-8 detected while decoding, invalid JSON or event fields | No |
 | Model-reported error, unsupported output, redirect, parser limit | No |
 | Exception from an event callback or retry predicate | No |
-| Cancellation or total deadline reached | No |
+| Cancellation, total deadline or optional stream phase timeout reached | No |
 
 Eligibility is not a guarantee of a retry. The remaining retry budget, total deadline, Retry-After delay and explicit remote-retry permission still apply. The transport predicate cannot override other safety rules. A fresh generation is not a continuation and can produce different text or incur another charge.
 
@@ -40,7 +40,11 @@ The reset is emitted after the retry delay, before the next attempt and before i
 
 ## Timeout scope
 
-The default streaming timeout is 120,000 ms; the general request wrapper defaults to 30,000 ms. Both cover their respective total operations, including retry delays (and response consumption when applicable). A synchronous callback cannot be preempted. Separate first-text and idle timeouts are not implemented here.
+The default streaming timeout is 120,000 ms; the general request wrapper defaults to 30,000 ms. Both cover their respective total operations, including retry delays (and response consumption when applicable). A synchronous callback cannot be preempted.
+
+Optional `firstTextTimeoutMs` measures from each attempt's request start (including response headers) to the first nonempty text delta. Optional `idleTimeoutMs` starts after the first nonempty text delta and restarts at each subsequent nonempty text delta. It also covers waiting for the completion marker after the last text. Heartbeats, role metadata, empty deltas and incomplete protocol frames do not restart either clock. A valid completion without any text succeeds if received within the active deadlines.
+
+Both options are disabled when omitted and otherwise require integer milliseconds from 1 to 2147483647. Phase clocks are per attempt and inactive during retry backoff. The total deadline always remains active. A phase timeout aborts the operation with `StreamTimeoutError` (`code: 'STREAM_TIMEOUT'`, `phase: 'first-text' | 'idle'`, `timeoutMs`); it is terminal and does not trigger a retry or reset. Already emitted text stays visible. Total timeout and caller cancellation keep their existing error types. No change is made to `reliableRequest` options.
 
 ## Optional live recovery check
 

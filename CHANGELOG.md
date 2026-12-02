@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add optional first-text and text-idle deadlines for model streams with a distinct public `StreamTimeoutError`, leaving existing timeout and retry behavior unchanged when omitted.
+
 ## 0.2.1 — prepared 2026-12-02
 
 - Unify the local recovery test proxy and CLI across Ollama and OpenAI-compatible servers; preserve the original Ollama command.
