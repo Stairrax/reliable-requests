@@ -106,6 +106,38 @@ The maintainer then exercised the running llama.cpp endpoint at `http://127.0.0.
 
 Each scenario reported one attempt, zero retries and zero resets. The idle timeout retained four visible characters. The measurements use the library metrics rather than independent network timestamps; the intentionally tiny phase limits demonstrate the error paths, not realistic production settings or precise timer accuracy. The server was not deliberately stalled. This is a single set of manual runs, not a latency benchmark or proof of server-side cancellation. Equivalent live phase-timeout runs on Ollama and LM Studio remain unverified.
 
+## Live model stress diagnostics — llama.cpp
+
+The maintainer ran `MODEL_NAME=qwen2.5-0.5b npm run test:model:stress` on Windows with Node v24.22.1 and checkout `8b87d7ad3e7dab465cebcb3ab6d22a26d2e0a32d` (PR #22). The same llama.cpp endpoint was used with a 240000 ms deadline per request and retries disabled. The run reported six completions, five cancellations, eleven POST attempts, two overlapping clients, 11918 received characters and 2372 deltas. Every completed request reported finish reason `stop`.
+
+| Scenario | Visible characters | Deltas | First text (ms) | Elapsed (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Long 1 | 2924 | 589 | 325 | 19274 |
+| Long 2 | 4438 | 956 | 60 | 29701 |
+| Long 3 | 3078 | 573 | 41 | 17164 |
+| Parallel 1 | 510 | 84 | 298 | 3559 |
+| Parallel 2 | 468 | 79 | 298 | 3410 |
+| Cancellation 1 | 1 | 1 | 274 | 277 |
+| Cancellation 2 | 1 | 1 | 33 | 34 |
+| Cancellation 3 | 1 | 1 | 31 | 32 |
+| Cancellation 4 | 1 | 1 | 31 | 32 |
+| Cancellation 5 | 1 | 1 | 32 | 33 |
+| Final | 495 | 86 | 144 | 2546 |
+
+Each cancellation retained the first delta, reported no additional events within its 500 ms observation window, and was followed by a successful final generation. No retries or resets were reported.
+
+Memory diagnostics for the Node client process (MiB, GC requested at stage boundaries):
+
+| Stage | Heap | RSS | External |
+| --- | ---: | ---: | ---: |
+| Baseline | 4.77 | 45.60 | 2.08 |
+| After sequential | 8.94 | 58.38 | 4.22 |
+| After parallel | 8.84 | 58.44 | 4.18 |
+| After cancellations | 9.34 | 58.82 | 4.21 |
+| After final | 9.36 | 59.04 | 4.21 |
+
+The runner reported 310 samples, sampled peak heap 10.25 MiB, sampled peak RSS 58.99 MiB and sampled peak external memory 4.26 MiB. The final RSS checkpoint (59.04 MiB) exceeds the reported sampled peak because sampling precedes GC at checkpoints. These are separate observations rather than a process-wide maximum. This single bounded workload does not establish leak freedom, parallel server-side inference, or server-side cancellation. Equivalent stress runs on Ollama and LM Studio remain unverified.
+
 ## Scope
 
 Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge, Chrome, Firefox and WebKit configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Wider browser/platform coverage, server-specific CORS configuration, live phase-timeout checks on Ollama and LM Studio, and further stress checks remain separate tasks.
