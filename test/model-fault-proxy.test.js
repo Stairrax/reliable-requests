@@ -39,6 +39,7 @@ test('real TCP: proxy cuts one OpenAI text stream and the client resets correctl
     assert.equal(body.model, 'fake-local-model');
     assert.equal(body.stream, true);
     assert.equal(body.n, 1);
+    assert.deepEqual(body.messages, [{ role: 'user', content: 'A safe test' }]);
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     if (upstreamCalls === 1) {
       const frame = Buffer.from(eventLine('DISCARD ME 🌍'));
@@ -57,7 +58,7 @@ test('real TCP: proxy cuts one OpenAI text stream and the client resets correctl
       const types = [];
       const result = await streamLocalChat({
         endpoint: proxy.endpoint, protocol: 'openai', model: 'fake-local-model',
-        messages: [{ role: 'user', content: 'A safe test' }],
+        messages: [{ role: 'user', content: 'A safe test', images: ['not-forwarded'], tool_calls: [{ id: 'not-forwarded' }] }],
         headers: { 'x-rr-test-token': proxy.token },
         retries: 1, timeoutMs: 5000,
         onEvent(event) {
