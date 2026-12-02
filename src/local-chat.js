@@ -1,5 +1,5 @@
 import { reliableRequest, HttpError, RequestTimeoutError } from './index.js';
-import { createLineParser, createSseParser } from './sse.js';
+import { createLineParser, createSseParser, StreamLineTooLongError, StreamEventTooLongError } from './sse.js';
 import { parseEndpoint, isLoopback } from './endpoint.js';
 import { parseEvent, openaiChoice, ollamaMessage, InvalidStreamEventError } from './stream-events.js';
 import {
@@ -177,6 +177,12 @@ async function readStream(response, {
 }
 
 function shouldRetryStream(error, attempt, networkPhase, shouldRetryError) {
+  if (error instanceof StreamTimeoutError ||
+      error instanceof ModelRedirectError ||
+      error instanceof UnsupportedModelOutputError ||
+      error instanceof InvalidStreamEventError ||
+      error instanceof StreamLineTooLongError ||
+      error instanceof StreamEventTooLongError) return false;
   if (error instanceof HttpError) return isRetryableStatus(error.status);
   if (error instanceof StreamInterruptedError) return true;
   if (networkPhase === null) return false;

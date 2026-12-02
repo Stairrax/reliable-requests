@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Harden retry-delay cancellation and listener cleanup.
+- Preserve terminal stream errors from custom transports without consulting the retry predicate.
+- Add cancellation, late response cleanup and normalized loopback regression tests.
+- Add npm discovery keywords.
+
 ## 0.3.0 — prepared 2026-12-02
 
 - Add optional first-text and text-idle deadlines for model streams with a distinct public `StreamTimeoutError`, leaving existing timeout and retry behavior unchanged when omitted.

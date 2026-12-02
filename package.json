@@ -20,6 +20,22 @@
   },
   "license": "MIT",
   "description": "Resilient local-model text streams with explicit reset on retry",
+  "keywords": [
+    "fetch",
+    "http",
+    "retry",
+    "timeout",
+    "streaming",
+    "sse",
+    "llm",
+    "local-ai",
+    "ollama",
+    "llama-cpp",
+    "lm-studio",
+    "fault-tolerance",
+    "typescript",
+    "zero-dependencies"
+  ],
   "main": "./index.js",
   "types": "./index.d.ts",
   "exports": {
