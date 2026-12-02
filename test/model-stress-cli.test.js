@@ -6,9 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
-for (const protocol of ['openai', 'ollama']) {
-  test('stress CLI: ' + protocol + ' completes bounded workload on loopback', { timeout: 15000 }, async () => {
+for (const [protocol, profile] of [['openai', 'default'], ['ollama', 'default'], ['openai', 'slow'], ['ollama', 'slow']]) {
+  test('stress CLI: ' + protocol + '/' + profile + ' completes bounded workload on loopback', { timeout: 15000 }, async () => {
     let calls = 0;
+    const bodies = [];
     let active = 0;
     let peak = 0;
     const sockets = new Set();
@@ -16,7 +17,10 @@ for (const protocol of ['openai', 'ollama']) {
     const server = createServer((req, res) => {
       assert.equal(req.method, 'POST');
       assert.equal(req.url, protocol === 'openai' ? '/v1/chat/completions' : '/api/chat');
-      req.resume();
+      let raw = '';
+      req.setEncoding('utf8');
+      req.on('data', chunk => { raw += chunk; });
+      req.on('end', () => bodies.push(JSON.parse(raw)));
       calls++;
       active++;
       peak = Math.max(peak, active);
@@ -54,6 +58,7 @@ for (const protocol of ['openai', 'ollama']) {
           MODEL_PROTOCOL: protocol,
           MODEL_ENDPOINT: endpoint,
           MODEL_NAME: 'fixture',
+          STRESS_PROFILE: profile,
           STRESS_ROUNDS: '1',
           STRESS_CANCEL_ROUNDS: '2',
           MODEL_TIMEOUT_MS: '5000',
@@ -70,12 +75,16 @@ for (const protocol of ['openai', 'ollama']) {
       });
       assert.equal(code, 0, stdout + '\n' + stderr);
       const summary = JSON.parse(stdout.split('\n').find(line => line.startsWith('SUMMARY ')).slice(8));
+      assert.equal(summary.profile, profile);
       assert.equal(summary.completed, 4);
       assert.equal(summary.cancelled, 2);
       assert.equal(summary.posts, 6);
       assert.equal(summary.maxConcurrentClients, 2);
       assert.equal(summary.memoryCheckpoints.length, 5);
       assert.equal(calls, 6);
+      assert.equal(bodies.length, 6);
+      const limits = bodies.map(body => protocol === 'openai' ? body.max_tokens : body.options?.num_predict);
+      assert.deepEqual(limits, profile === 'slow' ? [160, 64, 64, 64, 64, 64] : Array(6).fill(undefined));
       assert.ok(peak >= 2, 'Expected overlapping server requests');
       assert.ok(stdout.includes('NOTE: short long-stream sample'));
     } finally {

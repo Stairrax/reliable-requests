@@ -7,8 +7,11 @@ const protocol = process.env.MODEL_PROTOCOL || 'openai';
 const endpoint = new URL(process.env.MODEL_ENDPOINT ||
   (protocol === 'ollama' ? 'http://127.0.0.1:11434' : 'http://127.0.0.1:8080/v1'));
 const model = process.env.MODEL_NAME;
-const rounds = Number(process.env.STRESS_ROUNDS || 3);
-const cancellations = Number(process.env.STRESS_CANCEL_ROUNDS || 5);
+const profile = process.env.STRESS_PROFILE || 'default';
+assert.ok(['default', 'slow'].includes(profile), 'STRESS_PROFILE must be default or slow');
+const slow = profile === 'slow';
+const rounds = Number(process.env.STRESS_ROUNDS || (slow ? 2 : 3));
+const cancellations = Number(process.env.STRESS_CANCEL_ROUNDS || (slow ? 3 : 5));
 const timeoutMs = Number(process.env.MODEL_TIMEOUT_MS || 240000);
 
 assert.ok(['openai', 'ollama'].includes(protocol), 'Invalid MODEL_PROTOCOL');
@@ -25,7 +28,9 @@ assert.ok(Number.isInteger(timeoutMs) && timeoutMs >= 1000 && timeoutMs <= 12000
 const root = new AbortController();
 const interrupt = () => root.abort();
 process.once('SIGINT', interrupt);
-const longPrompt = 'Write 30 numbered practical tips for building reliable JavaScript applications. Explain each tip in two sentences.';
+const longPrompt = slow
+  ? 'Write five practical tips for reliable JavaScript applications, one short sentence each.'
+  : 'Write 30 numbered practical tips for building reliable JavaScript applications. Explain each tip in two sentences.';
 const shortPrompt = 'Explain one practical advantage of HTTP in three short sentences.';
 const rows = [];
 let posts = 0;
@@ -48,6 +53,7 @@ function checkpoint(label) {
   sample();
   if (typeof globalThis.gc === 'function') globalThis.gc();
   const current = memory();
+  for (const key of Object.keys(peak)) peak[key] = Math.max(peak[key], current[key]);
   checkpoints.push({ label, ...current });
   console.log('MEMORY ' + label + ' ' + JSON.stringify(current));
 }
@@ -78,7 +84,12 @@ async function generate(label, prompt, stop = false) {
         fetchImpl: (input, init) => {
           requests++;
           posts++;
-          return fetch(input, init);
+          if (!slow) return fetch(input, init);
+          const limit = label.startsWith('long-') ? 160 : 64;
+          const body = JSON.parse(init.body);
+          if (protocol === 'openai') body.max_tokens = limit;
+          else body.options = { ...body.options, num_predict: limit };
+          return fetch(input, { ...init, body: JSON.stringify(body) });
         },
         onEvent(event) {
           if (finished) lateEvents++;
@@ -91,7 +102,10 @@ async function generate(label, prompt, stop = false) {
         },
       });
     } catch (error) {
-      if (root.signal.aborted || !stop || !cancelled || error.name !== 'AbortError') throw error;
+      if (root.signal.aborted || !stop || !cancelled || error.name !== 'AbortError') {
+        console.error('FAILED_STAGE ' + label + ' ' + JSON.stringify(metrics.snapshot()));
+        throw error;
+      }
     } finally {
       finished = true;
       metrics.finish();
@@ -137,6 +151,7 @@ async function main() {
   console.log('Node: ' + process.version + '; OS: ' + process.platform);
   console.log('Checkout: ' + execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim());
   console.log('Model: ' + model + '; protocol: ' + protocol + '; endpoint: ' + endpoint.href);
+  console.log('Profile: ' + profile + (slow ? '; requested output caps: 160/64 tokens' : ''));
   console.log('Long rounds: ' + rounds + '; parallel: 2; cancellations: ' + cancellations);
   console.log('Deadline per request: ' + timeoutMs + ' ms; retries: disabled');
   console.log('Memory scope: Node process only; GC checkpoints: ' + (typeof globalThis.gc === 'function'));
@@ -167,6 +182,7 @@ async function main() {
   assert.equal(active, 0);
 
   console.log('SUMMARY ' + JSON.stringify({
+    profile,
     completed: completed.length,
     cancelled: stopped.length,
     posts,
