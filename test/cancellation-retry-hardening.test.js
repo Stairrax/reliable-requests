@@ -196,6 +196,46 @@ test('known terminal stream errors cannot be retried by custom transport policy'
   }
 });
 
+test('ordinary network TypeError remains retryable with default and custom policies', async () => {
+  for (const protocol of ['openai', 'ollama']) {
+    for (const phase of ['fetch', 'read']) {
+      for (const custom of [false, true]) {
+        const failure = new TypeError('network disconnected');
+        const contexts = [];
+        const events = [];
+        let calls = 0;
+        const result = await streamLocalChat({
+          ...options, protocol,
+          onEvent: event => events.push(event),
+          ...(custom ? {
+            shouldRetryError(error, context) {
+              assert.equal(error, failure);
+              contexts.push(context);
+              return true;
+            },
+          } : {}),
+          fetchImpl: async () => {
+            if (++calls === 1) {
+              if (phase === 'fetch') throw failure;
+              return new Response(new ReadableStream({
+                start(controller) { controller.error(failure); },
+              }));
+            }
+            return new Response(protocol === 'openai'
+              ? 'data: [DONE]\n\n'
+              : '{"done":true}\n');
+          },
+        });
+        assert.equal(result.attempts, 2);
+        assert.equal(calls, 2);
+        assert.deepEqual(events.map(event => event.type), ['attempt', 'retry', 'attempt', 'done']);
+        assert.equal(events[1].error, failure);
+        assert.deepEqual(contexts, custom ? [{ attempt: 1, method: 'POST', phase }] : []);
+      }
+    }
+  }
+});
+
 test('loopback policy follows normalized URL hosts without trusting aliases', async () => {
   const local = [
     'http://127.1',
