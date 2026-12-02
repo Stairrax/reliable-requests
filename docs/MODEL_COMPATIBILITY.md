@@ -7,10 +7,10 @@ Compatibility depends on the server's streaming protocol, not the model family. 
 | Server | Protocol | Recorded live model | Normal response | Forced-disconnect recovery |
 | --- | --- | --- | --- | --- |
 | Ollama | `ollama` | `qwen2.5:0.5b` | Passed on Windows | Passed on Windows |
-| LM Studio | `openai` | `qwen2.5-7b-instruct-uncensored` | Passed in Node and browser on Windows | Pending live run |
-| llama.cpp | `openai` | Qwen 2.5 0.5B | Passed on Windows, build 12212 | Pending live run |
+| LM Studio | `openai` | `qwen2.5-7b-instruct-uncensored` | Passed in Node and browser on Windows | Passed on Windows (2026-12-02) |
+| llama.cpp | `openai` | Qwen 2.5 0.5B | Passed on Windows, build 12212 | Passed on Windows (2026-12-02) |
 
-These are limited observations, not certification of every server version or model. See [the recorded live checks](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md) and [the roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md). Automated fake-server checks verify both protocols and the recovery command without loading a model.
+These are limited observations, not certification of every server version or model. See [the recorded live checks](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md), [the December 2 recovery results](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) and [the roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md). Automated fake-server checks verify both protocols and the recovery command without loading a model.
 
 ## Run the same recovery check against your server
 
