@@ -32,11 +32,12 @@ createStreamMetrics().snapshot().attempts = 2;`, 2540],
 try {
   const [packed] = JSON.parse(npm(['pack', '--json', '--ignore-scripts', '--pack-destination', temporary], root));
   const paths = packed.files.map(file => file.path);
-  for (const required of ['index.js', 'index.d.ts', 'package.json', 'README.md', 'LICENSE', 'docs/USAGE.md', 'CHANGELOG.md']) {
+  const requiredFiles = ['index.js', 'index.d.ts', 'package.json', 'README.md', 'LICENSE', 'docs/USAGE.md', 'docs/STREAM_CONTRACT.md', 'CHANGELOG.md'];
+  for (const required of requiredFiles) {
     assert.ok(paths.includes(required), `Missing ${required}`);
   }
   for (const file of paths) {
-    assert.ok(['index.js', 'index.d.ts', 'package.json', 'README.md', 'LICENSE', 'docs/USAGE.md', 'CHANGELOG.md'].includes(file) || /^src\/[^/]+\.js$/.test(file), `Unexpected package file: ${file}`);
+    assert.ok(requiredFiles.includes(file) || /^src\/[^/]+\.js$/.test(file), `Unexpected package file: ${file}`);
   }
   const consumer = path.join(temporary, 'consumer');
   await mkdir(consumer);
