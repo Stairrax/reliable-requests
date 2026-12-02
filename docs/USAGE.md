@@ -222,6 +222,18 @@ On Windows PowerShell, an Ollama example is:
 
 The smoke test does not retry a real model call automatically: it only checks that one generation succeeds. To test interrupted streams and automatic recovery without breaking your own model server, run npm test. Those tests simulate failures predictably and confirm that reset replaces the partial output. A restarted generation is not a continuation of the old text.
 
+## Optional cross-protocol live stress check
+
+With a running loopback inference server, use:
+
+```bash
+MODEL_PROTOCOL=openai MODEL_ENDPOINT=http://127.0.0.1:8080/v1 MODEL_NAME=qwen2.5-0.5b npm run test:model:stress
+```
+
+For Ollama use `MODEL_PROTOCOL=ollama`, `MODEL_ENDPOINT=http://127.0.0.1:11434` and your installed model ID. LM Studio can use its OpenAI-compatible endpoint. The script runs three sequential long generations, two overlapping short client requests, five cancellations after the first visible delta, and a final short generation. Each cancellation checks for late events for 500 ms. Each request must produce text, make one fetch call and report no retries or resets; automatic retries are disabled. The script uses only 127.0.0.1 and never downloads models. Short long-stream samples are flagged rather than presented as long-answer evidence.
+
+Use `STRESS_ROUNDS=1` (range 1–5), `STRESS_CANCEL_ROUNDS=3` (range 1–10), or `MODEL_TIMEOUT_MS=300000` for different workloads. Two concurrent clients may be queued by the server; this is not evidence of parallel inference. CPU/GPU usage can increase. Ctrl+C cancels the active run. Node heap, RSS and external memory are sampled every 250 ms, with optional GC at stage boundaries via the npm command. Measurements include only the Node client process and are approximate, not proof of leak freedom or server-side cancellation. The tool does not retain generated answers.
+
 ## Optional long-stream Ollama stress check
 
 After the normal live-model and recovery checks pass, you can sample repeated, longer responses with a real local Ollama model. **Git Bash**:
