@@ -172,11 +172,11 @@ The deadline includes the entire stream. If it expires after some chunks were de
 
 ## Retry policy and errors
 
-`retries` means additional attempts (default 2); `timeoutMs` defaults to 30,000 ms. Only `GET` and `HEAD` retry. A fetch TypeError or HTTP 429, 500, 502, 503, or 504 may retry. HTTP 4xx errors such as 401 and 404 fail immediately. Both APIs use the same exponential backoff with bounded jitter (250 ms initial base, 5 s maximum base). A valid Retry-After value (seconds or HTTP date) is treated as a minimum delay, with small nonnegative jitter; it is never shortened to an earlier retry. Every delay consumes the same total time budget. If the next delay cannot fit, the operation rejects immediately with RequestTimeoutError rather than sending another request.
+`retries` means additional attempts (default 2); `timeoutMs` defaults to 30,000 ms for `reliableRequest` and 120,000 ms for `streamLocalChat`. In `reliableRequest`, only `GET` and `HEAD` retry. `streamLocalChat` can retry text-generation POST requests under its separate safety policy. A fetch TypeError or HTTP 429, 500, 502, 503, or 504 may retry. HTTP 4xx errors such as 401 and 404 fail immediately. Both APIs use the same exponential backoff with bounded jitter (250 ms initial base, 5 s maximum base). A valid Retry-After value (seconds or HTTP date) is treated as a minimum delay, with small nonnegative jitter; it is never shortened to an earlier retry. Every delay consumes the same total time budget. If the next delay cannot fit, the operation rejects immediately with RequestTimeoutError rather than sending another request.
 
 Both APIs accept an optional synchronous shouldRetryError(error, { attempt, method, phase }) predicate. Return true to retry an eligible transport error. The default accepts TypeError, which Fetch uses for network failures but also for some invalid request options; browsers do not reliably distinguish them. For example, shouldRetryError: () => false disables transport-error retries. In reliableRequest the predicate is called only for a fetch rejection on GET/HEAD, never for errors in consume. In streamLocalChat it may also receive phase: 'read' for a rejected stream read. It does not override HTTP-status rules, retry budgets, method safety, remote opt-in, or the interrupted-stream policy. It is not called for malformed SSE/NDJSON, callback errors, cancellation, or timeouts. Exceptions from the predicate propagate without another attempt. The streaming retry event also exposes delayMs.
 
-`POST`, `PUT`, `PATCH`, and `DELETE` are never retried. Repeating one could create a duplicate operation or charge twice. If your API has an idempotency key contract, put a separate, explicit retry policy around that operation.
+The general `reliableRequest` wrapper never retries `POST`, `PUT`, `PATCH`, or `DELETE`. Repeating one could create a duplicate operation or charge twice. If your API has an idempotency key contract, put a separate, explicit retry policy around that operation.
 
 An unsuccessful final response throws `HttpError` with `status`, `response`, and `attempts`. The response body remains available for diagnosis. Transport errors retain their original error. Errors thrown by `consume` propagate and are not retried, because the body or a stream may already have been partly read.
 
@@ -269,6 +269,10 @@ PASS: 2 attempts, 1 real connection cut, 1 retry, 1 reset.
 
 **Limits:** this generates twice, using extra local compute. It does **not** resume the interrupted generation or guarantee identical text. Do not use the fault proxy with remote or billable inference endpoints. The automatic CI test uses a fake local Ollama upstream with real TCP sockets, while this manual command checks against your actual installed model.
 
+## Completion and recovery details
+
+See the [stream contract](STREAM_CONTRACT.md) for completion markers, retry decisions, event ordering, and the optional `npm run test:model:recovery` command for Ollama or OpenAI-compatible servers. The recovery tools run from a source checkout, not the installed npm archive.
+
 ## Why another wrapper?
 
 [Ky](https://github.com/sindresorhus/ky) is a more complete fetch client and already has a `totalTimeout` option. [p-retry](https://github.com/sindresorhus/p-retry) retries arbitrary async work with a time budget and cancellation. [Got](https://github.com/sindresorhus/got) is a capable Node.js HTTP client. Use one of them when you need its broader features. This project focuses on local text-model streams that can restart after partial output with an explicit reset event. The general fetch wrapper remains available for ordinary HTTP calls.
@@ -279,10 +283,10 @@ The design was informed by a timeout fix in [helper-with-conspects](https://gith
 
 Version **0.2.0** is published on npm under MIT. The API is still early; review the [changelog](../CHANGELOG.md) when upgrading.
 
-- [CONTRIBUTING.md](../CONTRIBUTING.md) — how to run tests and propose changes
-- [ROADMAP.md](../ROADMAP.md) — steps before the first release
+- [CONTRIBUTING.md](https://github.com/Stairrax/reliable-requests/blob/main/CONTRIBUTING.md) — how to run tests and propose changes
+- [ROADMAP.md](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) — current progress and planned improvements
 - [GitHub Issues](https://github.com/Stairrax/reliable-requests/issues) — bug reports and features; remove access tokens and private prompts
-- [SECURITY.md](../SECURITY.md) — security disclosure guidance
+- [SECURITY.md](https://github.com/Stairrax/reliable-requests/blob/main/SECURITY.md) — security disclosure guidance
 
 Node 18 and 22 are tested in CI. Real installed models and different browsers still need hands-on verification; passing automation does not prove universal compatibility.
 

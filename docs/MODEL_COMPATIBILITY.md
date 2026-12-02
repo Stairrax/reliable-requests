@@ -1,0 +1,56 @@
+# Model compatibility and recovery checks
+
+Compatibility depends on the server's streaming protocol, not the model family. The library sends text chat messages and reads text deltas from Ollama NDJSON or OpenAI-compatible Chat Completions SSE. A different model name does not require a separate adapter when the server keeps that contract.
+
+## Evidence so far
+
+| Server | Protocol | Recorded live model | Normal response | Forced-disconnect recovery |
+| --- | --- | --- | --- | --- |
+| Ollama | `ollama` | `qwen2.5:0.5b` | Passed on Windows | Passed on Windows |
+| LM Studio | `openai` | `qwen2.5-7b-instruct-uncensored` | Passed in Node and browser on Windows | Pending live run |
+| llama.cpp | `openai` | Qwen 2.5 0.5B | Passed on Windows, build 12212 | Pending live run |
+
+These are limited observations, not certification of every server version or model. See [the recorded live checks](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md) and [the roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md). Automated fake-server checks verify both protocols and the recovery command without loading a model.
+
+## Run the same recovery check against your server
+
+Run these commands from a repository checkout after `npm ci`. Test helpers are not shipped in the npm package. Start your local server and load a text chat model first. Use the exact model ID reported by that server.
+
+Git Bash, Linux, or macOS:
+
+```bash
+MODEL_PROTOCOL=ollama MODEL_ENDPOINT=http://127.0.0.1:11434 MODEL_NAME=qwen2.5:0.5b npm run test:model:recovery
+```
+
+LM Studio, using the model from the recorded checks:
+
+```bash
+MODEL_PROTOCOL=openai MODEL_ENDPOINT=http://127.0.0.1:1234/v1 MODEL_NAME=qwen2.5-7b-instruct-uncensored MODEL_TIMEOUT_MS=300000 npm run test:model:recovery
+```
+
+For llama.cpp or another compatible server, set `MODEL_ENDPOINT` to its actual address and `MODEL_NAME` to its served model ID. The OpenAI endpoint may include `/v1`; a prefix such as `/inference/v1` is preserved.
+
+PowerShell:
+
+```powershell
+$env:MODEL_PROTOCOL = 'openai'
+$env:MODEL_ENDPOINT = 'http://127.0.0.1:1234/v1'
+$env:MODEL_NAME = 'qwen2.5-7b-instruct-uncensored'
+$env:MODEL_TIMEOUT_MS = '300000'
+npm run test:model:recovery
+```
+
+The command starts a temporary proxy on a random loopback port. It forwards the first text event, interrupts that connection, and lets the second response complete. It checks for exactly two attempts, one cut, one retry, and one reset. The server stays running. The old `test:ollama:recovery` command remains available.
+
+The proxy only connects to HTTP on `127.0.0.1`, requires its generated token, rejects browser-origin requests, and forwards at most two model requests. It does not forward upstream credentials or follow redirects. This is a local development helper, not a production proxy. `MODEL_TIMEOUT_MS` covers generation and retry together; the helper does not speed up inference.
+
+## What to record
+
+Save the commit SHA (`git rev-parse HEAD`), Node version (`node --version`), OS, server version, model ID, command, and PASS/FAIL output. Note whether the run was in Node or a browser. Do not include private prompts or credentials. A failed test needs its error and event sequence; it must not be recorded as verified support.
+
+## Limits
+
+- Text chat only: tool calls, image/audio inputs, and separate reasoning output are not supported by this check.
+- The model may produce a different answer after retry. The earlier partial answer must be discarded on `reset`.
+- A successful Node check does not verify browser CORS or browser access to local servers. Those require a separate live browser check.
+- Slower or larger models need a suitable timeout and enough local memory. No model weights are installed or changed by these commands.
