@@ -232,6 +232,19 @@ The maintainer sent an OPTIONS request to `http://127.0.0.1:1234/v1/chat/complet
 
 The initial response body was `{"error":"'messages' field is required"}`; the successful preflight returned `{}`. This establishes successful preflight response headers for this configuration, not a new browser streaming test. Wildcard permissions are broad; keep the server bound to loopback and disable unnecessary CORS access after testing. No inference request was sent by these OPTIONS commands.
 
+## CORS preflight — Ollama
+
+An OPTIONS request to `http://127.0.0.1:11434/api/chat` with origin `http://127.0.0.1:4173`, requested method POST and requested header content-type returned HTTP 204 No Content.
+
+- Access-Control-Allow-Origin: http://127.0.0.1:4173
+- Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS
+- Access-Control-Allow-Headers: includes Content-Type and Authorization
+- Access-Control-Max-Age: 43200 seconds
+- Allow: POST
+- Vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+
+The response permits the tested origin, method and header. It does not establish that other origins are denied or that an actual browser POST completes. No additional generation was performed in this check.
+
 ## Scope
 
 Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge, Chrome, Firefox and WebKit configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Wider browser/platform coverage, server-specific CORS configuration, and further stress checks remain separate tasks.
