@@ -221,6 +221,17 @@ The maintainer repeated the three phase-timeout scenarios using protocol `openai
 
 All three reported PASS with one attempt, zero retries and zero resets. The idle timeout retained four visible characters. This completes the three-scenario live phase-timeout check on all three tested servers, using intentionally tight limits and a shorter prompt for the slower model. These measurements do not independently establish server-side cancellation or timer accuracy.
 
+## CORS preflight — LM Studio
+
+The maintainer sent an OPTIONS request to `http://127.0.0.1:1234/v1/chat/completions` with origin `http://127.0.0.1:4173`, requested method POST and requested header content-type.
+
+| Configuration | HTTP status | Allow-Origin | Allow-Headers | Allow-Methods |
+| --- | --- | --- | --- | --- |
+| Before enabling CORS | 400 | Absent | Absent | Absent |
+| After restarting with CORS enabled | 200 | * | * | PUT, POST, PATCH, DELETE, GET |
+
+The initial response body was `{"error":"'messages' field is required"}`; the successful preflight returned `{}`. This establishes successful preflight response headers for this configuration, not a new browser streaming test. Wildcard permissions are broad; keep the server bound to loopback and disable unnecessary CORS access after testing. No inference request was sent by these OPTIONS commands.
+
 ## Scope
 
 Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge, Chrome, Firefox and WebKit configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Wider browser/platform coverage, server-specific CORS configuration, and further stress checks remain separate tasks.
