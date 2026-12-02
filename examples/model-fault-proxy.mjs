@@ -81,7 +81,8 @@ export async function createOneShotModelFaultProxy({
       }
       stats.requests++;
       const injectCut = stats.requests === 1;
-      const payload = { model: input.model, messages: input.messages, stream: true };
+      const messages = input.messages.map(({ role, content }) => ({ role, content }));
+      const payload = { model: input.model, messages, stream: true };
       if (protocol === 'openai') payload.n = 1;
       const body = JSON.stringify(payload);
       const upstreamRequest = httpRequest(upstreamUrl, {
