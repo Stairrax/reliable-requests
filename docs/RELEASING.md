@@ -1,6 +1,6 @@
-# Releasing 0.2.0
+# Releasing reliable-requests
 
-Version 0.2.0 was published to [npm](https://www.npmjs.com/package/reliable-requests/v/0.2.0) on 2026-11-30 by `stairrax`. Package preparation was merged through [PR #12](https://github.com/Stairrax/reliable-requests/pull/12). See the [validation record](NPM_VALIDATION_2026-11-30.md) and [release notes](RELEASE_NOTES_0.2.0.md). Publication is not automated.
+Version 0.2.0 was published to [npm](https://www.npmjs.com/package/reliable-requests/v/0.2.0) on 2026-11-30 by `stairrax`. Package preparation was merged through [PR #12](https://github.com/Stairrax/reliable-requests/pull/12). See the [validation record](NPM_VALIDATION_2026-11-30.md) and [release notes](RELEASE_NOTES_0.2.0.md). Version 0.2.1 was subsequently published manually.
 
 ## Package review
 
@@ -22,7 +22,31 @@ npm pack --dry-run
 
 Optional real-model runs remain documented in the usage guide. Live forced interruption with LM Studio and llama.cpp is still unverified; do not describe it as passing.
 
-## Future publications
+## Automated releases with npm Trusted Publishing
+
+The `.github/workflows/publish.yml` workflow validates a stable GitHub Release, checks that its tag equals `v` plus the package version and that its commit is on main, runs `npm run check`, and prepares an archive. Only the release publication job receives OIDC permission. It verifies the archive checksum and publishes the archive to npm with provenance. Pull requests and manual workflow dispatches validate the package without publishing. Prereleases are excluded.
+
+After this workflow is merged into main, configure the package on npmjs.com under Settings → Trusted publishing:
+
+- Provider: GitHub Actions
+- Organization or user: Stairrax
+- Repository: reliable-requests
+- Workflow filename: publish.yml
+- Environment name: leave empty
+- Allowed actions: enable direct npm publish; dist-tag management is not required.
+
+See the [npm trusted publishing guide](https://docs.npmjs.com/trusted-publishers/). Configure the connection shortly before the next release: npm requires the first successful publication within two days of creating the connection. If it expires, delete it and recreate it. No npm token or GitHub secret is required.
+
+For each new stable version:
+
+1. Update package.json, package-lock.json and CHANGELOG.md.
+2. Run the validation checks and merge the version change to main after CI passes.
+3. Create and publish a GitHub Release with a matching new tag (for example v0.2.2), targeting the verified main commit.
+4. Check the Publish npm package workflow and verify the new version on the registry. Confirm the published archive by installing it in a fresh consumer.
+
+Do not recreate an old release or reuse an already published npm version. A manual workflow dispatch is validation only. An unsuccessful publish must be investigated in GitHub Actions; do not assume the release reached npm.
+
+## Manual fallback
 
 Use a new version number for subsequent npm releases; do not try to republish 0.2.0. After maintainer review, verify npm account access and rerun the checks. Inspect the final upload with `npm publish --dry-run` before publishing with `npm publish --access public`. Complete the registry's authentication challenge when prompted. Do not commit tokens or credentials.
 
