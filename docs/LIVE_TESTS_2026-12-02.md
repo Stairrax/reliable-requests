@@ -136,7 +136,7 @@ Memory diagnostics for the Node client process (MiB, GC requested at stage bound
 | After cancellations | 9.34 | 58.82 | 4.21 |
 | After final | 9.36 | 59.04 | 4.21 |
 
-The runner reported 310 samples, sampled peak heap 10.25 MiB, sampled peak RSS 58.99 MiB and sampled peak external memory 4.26 MiB. The final RSS checkpoint (59.04 MiB) exceeds the reported sampled peak because sampling precedes GC at checkpoints. These are separate observations rather than a process-wide maximum. This single bounded workload does not establish leak freedom, parallel server-side inference, or server-side cancellation. An equivalent LM Studio stress run remains unverified.
+The runner reported 310 samples, sampled peak heap 10.25 MiB, sampled peak RSS 58.99 MiB and sampled peak external memory 4.26 MiB. The final RSS checkpoint (59.04 MiB) exceeds the reported sampled peak because sampling precedes GC at checkpoints. These are separate observations rather than a process-wide maximum. This single bounded workload does not establish leak freedom, parallel server-side inference, or server-side cancellation. LM Studio was subsequently tested with a reduced workload; see below.
 
 ## Live model stress diagnostics — Ollama
 
@@ -179,6 +179,35 @@ The maintainer repeated the three phase-timeout scenarios using protocol `ollama
 | Idle | 15000 ms | 1 ms | 70 ms | 78 ms | 1 | 4 | No | STREAM_TIMEOUT / idle |
 
 All three reported PASS with one attempt, zero retries and zero resets. The idle timeout retained four visible characters. These are client-side measurements using intentionally small phase limits, not a deliberately stalled server or evidence of precise timer accuracy.
+
+## Live model stress diagnostics — LM Studio (reduced workload)
+
+The original default-profile attempt at checkout `8b87d7ad3e7dab465cebcb3ab6d22a26d2e0a32d` failed before the first completed scenario with REQUEST_TIMEOUT at the configured 300000 ms total deadline. A separate non-streaming request limited to 100 completion tokens completed in 33.262 seconds with finish reason length (approximately 3.0 completion tokens per second including request overhead). This suggests the original workload may exceed the deadline, but does not independently establish its cause.
+
+The maintainer reran with `STRESS_PROFILE=slow` at checkout `d3fff6cbef3d206881ab811089fe0dbbcabc4cd8`, Node v24.22.1 on Windows, model `qwen2.5-7b-instruct-uncensored`, protocol openai and endpoint `http://127.0.0.1:1234/v1`. The reduced profile used two sequential generations, two overlapping clients, three cancellations and a final generation, requested output caps of 160/64 tokens, 300000 ms per-request deadline and no retries.
+
+| Scenario | Visible characters | Deltas | First text (ms) | Elapsed (ms) | Outcome |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Long 1 | 282 | 53 | 3078 | 18123 | stop |
+| Long 2 | 285 | 58 | 1220 | 19247 | stop |
+| Parallel 1 | 441 | 64 | 5383 | 31933 | length |
+| Parallel 2 | 249 | 40 | 5349 | 25674 | stop |
+| Cancellation 1 | 1 | 1 | 479 | 603 | cancelled |
+| Cancellation 2 | 1 | 1 | 824 | 825 | cancelled |
+| Cancellation 3 | 1 | 1 | 311 | 312 | cancelled |
+| Final | 341 | 54 | 491 | 15245 | stop |
+
+The reduced run reported PASS: five completed streams, three cancellations, eight POST attempts, two overlapping clients, 1601 received characters and 272 deltas. All requests reported one attempt, zero retries and zero resets. The length finish reason was accepted as a completed transport stream, not a fully answered prompt. All three cancellation observation windows of 500 ms passed.
+
+| Stage | Heap (MiB) | RSS (MiB) | External (MiB) |
+| --- | ---: | ---: | ---: |
+| Baseline | 4.77 | 43.77 | 2.08 |
+| After sequential | 8.63 | 54.89 | 4.20 |
+| After parallel | 8.50 | 55.39 | 4.20 |
+| After cancellations | 8.73 | 55.70 | 4.21 |
+| After final | 8.78 | 55.92 | 4.24 |
+
+357 samples; sampled/checkpoint peak heap 9.99 MiB, RSS 55.92 MiB, external 4.24 MiB. Both sequential samples were flagged as shorter than 1000 visible characters. This confirms bounded reduced-workload behavior, not full default-profile success or long-answer stability. Memory measurements cover the Node client process only and are not evidence of leak freedom or parallel server inference.
 
 ## Scope
 
