@@ -29,17 +29,23 @@ export function retryDelayMs({ attempt, response, remainingMs, random = Math.ran
 export function pause(ms, signal) {
   if (signal.aborted) return Promise.reject(signal.reason);
   return new Promise((resolve, reject) => {
-    const cleanup = () => signal.removeEventListener('abort', onAbort);
-    const onAbort = () => {
+    let timer;
+    let settled = false;
+    const cleanup = () => {
+      if (settled) return false;
+      settled = true;
       clearTimeout(timer);
-      cleanup();
-      reject(signal.reason);
+      signal.removeEventListener('abort', onAbort);
+      return true;
     };
-    const timer = setTimeout(() => {
-      cleanup();
-      resolve();
+    const onAbort = () => {
+      if (cleanup()) reject(signal.reason);
+    };
+    timer = setTimeout(() => {
+      if (cleanup()) resolve();
     }, ms);
     signal.addEventListener('abort', onAbort, { once: true });
+    if (signal.aborted) onAbort();
   });
 }
 
