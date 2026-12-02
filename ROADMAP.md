@@ -20,7 +20,7 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 - [x] Verify Ollama with Qwen 2.5 0.5B using the smoke test and forced-disconnect command (Windows; other models and platforms remain to be checked)
 - [x] Verify a normal streamed response with llama.cpp build 12212 and Qwen 2.5 0.5B on Windows
 - [x] Verify live LM Studio text streaming in Node.js and browser Stop followed by a completed request ([2026-11-29 run record](docs/LIVE_TESTS_2026-11-29.md); server/browser versions and checkout SHA were not captured)
-- [ ] Verify interrupted stream recovery with llama.cpp and LM Studio ([recovery commands](docs/MODEL_COMPATIBILITY.md))
+- [x] Verify interrupted stream recovery with llama.cpp and LM Studio on Windows ([2026-12-02 run record](docs/LIVE_TESTS_2026-12-02.md))
 - [ ] Test the live demo with a real model in Chromium, Firefox, and Safari/WebKit (simulated smoke checks for Chromium, Firefox, and WebKit run in CI)
 - [ ] Verify and document CORS behavior for local inference servers
 - [x] Bound unfinished protocol lines and verify limits with stress tests
