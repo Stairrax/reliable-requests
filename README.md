@@ -133,12 +133,12 @@ OpenAI-compatible streams require a complete `[DONE]` event; Ollama streams requ
 | Server | Protocol | Live streaming | Live interruption recovery |
 | --- | --- | --- | --- |
 | Ollama | NDJSON | Verified | Verified |
-| LM Studio | SSE | Verified | Pending |
-| llama.cpp | SSE | Verified | Pending |
+| LM Studio | SSE | Verified | Verified |
+| llama.cpp | SSE | Verified | Verified |
 
 Automated tests cover Node.js 18 and 22, both protocols and simulated browser flows in Chromium, Firefox and WebKit. Live checks were performed on Windows with Qwen models; they are not a guarantee of compatibility with every server version or model.
 
-See the [live test record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md) and [roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) for the exact scope and remaining work.
+See the [November 29 live test record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md), [December 2 recovery results](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) and [roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) for the exact scope and remaining work.
 
 ## Testing
 
