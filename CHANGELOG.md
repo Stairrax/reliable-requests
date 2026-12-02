@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 — prepared 2026-12-02
 
 - Harden retry-delay cancellation and listener cleanup.
 - Preserve terminal stream errors from custom transports without consulting the retry predicate.
-- Add cancellation, late response cleanup and normalized loopback regression tests.
+- Add cancellation, late response cleanup, ordinary network retry and normalized loopback regression tests.
 - Add npm discovery keywords.
 
 ## 0.3.0 — prepared 2026-12-02
