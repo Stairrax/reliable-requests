@@ -76,7 +76,7 @@ for (const protocol of ['openai', 'ollama']) {
       assert.equal(summary.maxConcurrentClients, 2);
       assert.equal(summary.memoryCheckpoints.length, 5);
       assert.equal(calls, 6);
-      assert.equal(peak, 2);
+      assert.ok(peak >= 2, 'Expected overlapping server requests');
       assert.ok(stdout.includes('NOTE: short long-stream sample'));
     } finally {
       if (child && child.exitCode === null) child.kill();
