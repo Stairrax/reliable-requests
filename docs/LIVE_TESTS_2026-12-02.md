@@ -104,7 +104,7 @@ The maintainer then exercised the running llama.cpp endpoint at `http://127.0.0.
 | First text | 10 ms | 5000 ms | — | 20 ms | 0 | 0 | No | STREAM_TIMEOUT / first-text |
 | Idle | 15000 ms | 1 ms | 153 ms | 170 ms | 1 | 4 | No | STREAM_TIMEOUT / idle |
 
-Each scenario reported one attempt, zero retries and zero resets. The idle timeout retained four visible characters. The measurements use the library metrics rather than independent network timestamps; the intentionally tiny phase limits demonstrate the error paths, not realistic production settings or precise timer accuracy. The server was not deliberately stalled. This is a single set of manual runs, not a latency benchmark or proof of server-side cancellation. Equivalent live phase-timeout runs on Ollama and LM Studio remain unverified.
+Each scenario reported one attempt, zero retries and zero resets. The idle timeout retained four visible characters. The measurements use the library metrics rather than independent network timestamps; the intentionally tiny phase limits demonstrate the error paths, not realistic production settings or precise timer accuracy. The server was not deliberately stalled. This is a single set of manual runs, not a latency benchmark or proof of server-side cancellation. An equivalent live phase-timeout run on LM Studio remains unverified.
 
 ## Live model stress diagnostics — llama.cpp
 
@@ -168,6 +168,18 @@ The run reported six completions (all finish reason stop), five cancellations, e
 
 419 memory samples; sampled peak heap 10.16 MiB, RSS 58.30 MiB, external 4.23 MiB. Checkpoints were measured after requested GC, whereas sampled peaks exclude some post-GC measurements. This is a bounded client-process observation, not evidence of leak freedom, parallel server inference, or a controlled performance benchmark. The longer initial text latency may reflect model loading, but this was not independently measured.
 
+## Live stream phase timeouts — Ollama
+
+The maintainer repeated the three phase-timeout scenarios using protocol `ollama`, endpoint `http://127.0.0.1:11434`, and model `qwen2.5:0.5b`. The total deadline was 120000 ms, with two configured retries.
+
+| Scenario | First-text limit | Idle limit | First text | Elapsed | Deltas | Visible characters | Completed | Error |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Normal | 15000 ms | 5000 ms | 173 ms | 15094 ms | 489 | 2378 | Yes | None |
+| First text | 10 ms | 5000 ms | — | 27 ms | 0 | 0 | No | STREAM_TIMEOUT / first-text |
+| Idle | 15000 ms | 1 ms | 70 ms | 78 ms | 1 | 4 | No | STREAM_TIMEOUT / idle |
+
+All three reported PASS with one attempt, zero retries and zero resets. The idle timeout retained four visible characters. These are client-side measurements using intentionally small phase limits, not a deliberately stalled server or evidence of precise timer accuracy.
+
 ## Scope
 
-Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge, Chrome, Firefox and WebKit configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Wider browser/platform coverage, server-specific CORS configuration, live phase-timeout checks on Ollama and LM Studio, and further stress checks remain separate tasks.
+Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge, Chrome, Firefox and WebKit configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Wider browser/platform coverage, server-specific CORS configuration, live phase-timeout checks on LM Studio, and further stress checks remain separate tasks.
