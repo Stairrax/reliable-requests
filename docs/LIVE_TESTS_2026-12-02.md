@@ -104,7 +104,7 @@ The maintainer then exercised the running llama.cpp endpoint at `http://127.0.0.
 | First text | 10 ms | 5000 ms | — | 20 ms | 0 | 0 | No | STREAM_TIMEOUT / first-text |
 | Idle | 15000 ms | 1 ms | 153 ms | 170 ms | 1 | 4 | No | STREAM_TIMEOUT / idle |
 
-Each scenario reported one attempt, zero retries and zero resets. The idle timeout retained four visible characters. The measurements use the library metrics rather than independent network timestamps; the intentionally tiny phase limits demonstrate the error paths, not realistic production settings or precise timer accuracy. The server was not deliberately stalled. This is a single set of manual runs, not a latency benchmark or proof of server-side cancellation. An equivalent live phase-timeout run on LM Studio remains unverified.
+Each scenario reported one attempt, zero retries and zero resets. The idle timeout retained four visible characters. The measurements use the library metrics rather than independent network timestamps; the intentionally tiny phase limits demonstrate the error paths, not realistic production settings or precise timer accuracy. The server was not deliberately stalled. This is a single set of manual runs, not a latency benchmark or proof of server-side cancellation. LM Studio was subsequently checked with a shorter prompt and relaxed normal limits; see below.
 
 ## Live model stress diagnostics — llama.cpp
 
@@ -209,6 +209,18 @@ The reduced run reported PASS: five completed streams, three cancellations, eigh
 
 357 samples; sampled/checkpoint peak heap 9.99 MiB, RSS 55.92 MiB, external 4.24 MiB. Both sequential samples were flagged as shorter than 1000 visible characters. This confirms bounded reduced-workload behavior, not full default-profile success or long-answer stability. Memory measurements cover the Node client process only and are not evidence of leak freedom or parallel server inference.
 
+## Live stream phase timeouts — LM Studio
+
+The maintainer repeated the three phase-timeout scenarios using protocol `openai`, endpoint `http://127.0.0.1:1234/v1`, model `qwen2.5-7b-instruct-uncensored` and the shorter prompt "Explain HTTP in three short sentences." The total deadline was 120000 ms, with two configured retries.
+
+| Scenario | First-text limit | Idle limit | First text | Elapsed | Deltas | Visible characters | Completed | Error |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Normal | 30000 ms | 10000 ms | 1901 ms | 11615 ms | 41 | 238 | Yes | None |
+| First text | 10 ms | 10000 ms | — | 26 ms | 0 | 0 | No | STREAM_TIMEOUT / first-text |
+| Idle | 30000 ms | 1 ms | 527 ms | 536 ms | 1 | 4 | No | STREAM_TIMEOUT / idle |
+
+All three reported PASS with one attempt, zero retries and zero resets. The idle timeout retained four visible characters. This completes the three-scenario live phase-timeout check on all three tested servers, using intentionally tight limits and a shorter prompt for the slower model. These measurements do not independently establish server-side cancellation or timer accuracy.
+
 ## Scope
 
-Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge, Chrome, Firefox and WebKit configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Wider browser/platform coverage, server-specific CORS configuration, live phase-timeout checks on LM Studio, and further stress checks remain separate tasks.
+Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge, Chrome, Firefox and WebKit configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Wider browser/platform coverage, server-specific CORS configuration, and further stress checks remain separate tasks.
