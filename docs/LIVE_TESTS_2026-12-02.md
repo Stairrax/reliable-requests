@@ -57,6 +57,17 @@ The maintainer used Microsoft Edge on Windows (exact browser version not recorde
 
 The first two unsuccessful connection attempts used the wrong protocol or port. With the corrected configuration, cross-origin streaming worked, client cancellation was observed, and a subsequent request completed normally. No independent CORS preflight header capture or server-side cancellation measurement was provided. The second answer did not follow its one-word instruction; model answer quality is outside the transport test.
 
+## Live browser check — Google Chrome
+
+The maintainer repeated the llama.cpp browser cancellation and next-request scenarios in Google Chrome on Windows. The exact browser version was not captured. Results are from the supplied demo output.
+
+| Scenario | Client status | Attempts | Retries | Resets | Visible characters | First text | Elapsed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stop during generation | Stopped / Cancelled by user | 1 | 0 | 0 | 373 | 183 ms | 2464 ms |
+| New request after Stop | Completed / Response completed | 1 | 0 | 0 | 63 | 124 ms | 647 ms |
+
+Cross-origin streaming and client cancellation worked in this reported configuration. The short response was longer than requested, which is not a transport failure. Server-side cancellation and independent CORS header capture were not measured.
+
 ## Scope
 
-Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge configuration, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Live browser matrix, timeout and stress checks remain separate tasks.
+Together with the [earlier Ollama run](LIVE_TESTS_2026-11-29.md), these observations establish successful forced-disconnect recovery on the three tested local servers. They do not establish compatibility with every version or model, production reliability, live browser/CORS behavior beyond the observed Edge and Chrome configurations, or server-side cancellation of inference. These are single runs with different models and conditions, not comparative performance benchmarks. Live browser matrix, timeout and stress checks remain separate tasks.
