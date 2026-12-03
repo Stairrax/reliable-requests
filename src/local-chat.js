@@ -11,8 +11,7 @@ import {
   discardResponse,
 } from './retry.js';
 
-export { InvalidStreamEventError } from './stream-events.js';
-export { StreamLineTooLongError, StreamEventTooLongError } from './sse.js';
+export { InvalidStreamEventError, StreamLineTooLongError, StreamEventTooLongError };
 
 export class StreamTimeoutError extends Error {
   constructor(phase, timeoutMs) {
@@ -237,11 +236,10 @@ export async function streamLocalChat({
   }
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
   if (typeof shouldRetryError !== 'function') throw new TypeError('shouldRetryError must be a function');
-  const base = parseEndpoint(endpoint);
-  if (retries > 0 && !isLoopback(base) && !allowRemoteRetries) {
+  const url = parseEndpoint(endpoint);
+  if (retries > 0 && !isLoopback(url) && !allowRemoteRetries) {
     throw new Error('Retries for remote servers require allowRemoteRetries: true');
   }
-  const url = base;
   const path = url.pathname.replace(/\/+$/, '');
   if (protocol === 'ollama') {
     url.pathname = path + '/api/chat';

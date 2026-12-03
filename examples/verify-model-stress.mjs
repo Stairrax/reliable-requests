@@ -42,18 +42,20 @@ const memory = () => {
   return { heapMiB: mib(heapUsed), rssMiB: mib(rss), externalMiB: mib(external) };
 };
 const checkpoints = [];
-let peak = memory();
+const peak = memory();
 let samples = 0;
-function sample() {
-  const current = memory();
+function updatePeak(current) {
   for (const key of Object.keys(peak)) peak[key] = Math.max(peak[key], current[key]);
+}
+function sample() {
+  updatePeak(memory());
   samples++;
 }
 function checkpoint(label) {
   sample();
   if (typeof globalThis.gc === 'function') globalThis.gc();
   const current = memory();
-  for (const key of Object.keys(peak)) peak[key] = Math.max(peak[key], current[key]);
+  updatePeak(current);
   checkpoints.push({ label, ...current });
   console.log('MEMORY ' + label + ' ' + JSON.stringify(current));
 }

@@ -11,9 +11,8 @@ async function main() {
     throw new Error('This test only supports Ollama running at 127.0.0.1');
   }
   base.pathname = base.pathname.replace(/\/+$/, '') + '/api/tags';
-  const health = base;
   try {
-    const response = await fetch(health, { signal: AbortSignal.timeout(4000), redirect: 'error' });
+    const response = await fetch(base, { signal: AbortSignal.timeout(4000), redirect: 'error' });
     if (!response.ok) throw new Error('Ollama returned HTTP ' + response.status);
     const listing = await response.json();
     const installed = listing.models?.map(item => item.name) || [];

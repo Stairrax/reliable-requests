@@ -44,19 +44,12 @@ async function main() {
   console.log('Memory is sampled for diagnostics, not a proof of leak freedom.\n');
 
   for (let round = 1; round <= rounds; round++) {
-    const measurements = {
-      baselineHeapMiB: process.memoryUsage().heapUsed / 1048576,
-      peakHeapMiB: process.memoryUsage().heapUsed / 1048576,
-      sampleCount: 0,
-      chunks: 0,
-      characters: 0,
-    };
+    const baselineHeapMiB = process.memoryUsage().heapUsed / 1048576;
+    let peakHeapMiB = process.memoryUsage().heapUsed / 1048576;
+    let chunksSinceSample = 0;
     const metrics = createStreamMetrics();
     const sampleMemory = () => {
-      measurements.peakHeapMiB = Math.max(
-        measurements.peakHeapMiB, process.memoryUsage().heapUsed / 1048576,
-      );
-      measurements.sampleCount++;
+      peakHeapMiB = Math.max(peakHeapMiB, process.memoryUsage().heapUsed / 1048576);
     };
 
     console.log('Round ' + round + '/' + rounds + ': generating a numbered list...');
@@ -73,10 +66,9 @@ async function main() {
       timeoutMs,
       onEvent(event) {
         metrics.record(event);
-        if (event.type === 'delta') {
-          measurements.chunks++;
-          measurements.characters += event.text.length;
-          if (measurements.chunks % 50 === 0) sampleMemory();
+        if (event.type === 'delta' && ++chunksSinceSample === 50) {
+          sampleMemory();
+          chunksSinceSample = 0;
         }
       },
     });
@@ -85,16 +77,16 @@ async function main() {
     const summary = metrics.snapshot();
 
     if (result.attempts !== 1 || !summary.completed || summary.retries ||
-        summary.resets || !measurements.characters) {
+        summary.resets || !summary.visibleCharacters) {
       throw new Error('The generation did not complete cleanly in round ' + round);
     }
 
-    console.log('  PASS: ' + measurements.characters + ' characters in ' +
-      measurements.chunks + ' chunks, ' + summary.elapsedMs + ' ms.');
-    console.log('  Heap: start ' + measurements.baselineHeapMiB.toFixed(1) +
-      ' MiB, sampled peak ' + measurements.peakHeapMiB.toFixed(1) +
+    console.log('  PASS: ' + summary.visibleCharacters + ' characters in ' +
+      summary.deltaEvents + ' chunks, ' + summary.elapsedMs + ' ms.');
+    console.log('  Heap: start ' + baselineHeapMiB.toFixed(1) +
+      ' MiB, sampled peak ' + peakHeapMiB.toFixed(1) +
       ' MiB, end ' + (process.memoryUsage().heapUsed / 1048576).toFixed(1) + ' MiB.');
-    if (measurements.characters < 500) {
+    if (summary.visibleCharacters < 500) {
       console.log('  Note: this answer was short, so it does not prove long-answer stability.');
     }
   }

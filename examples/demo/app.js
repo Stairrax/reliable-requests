@@ -6,7 +6,6 @@ const modes = document.querySelectorAll('input[name="mode"]');
 const startButton = $('run');
 const stopButton = $('stop');
 let controller = null;
-let tick = null;
 
 function mode() {
   return document.querySelector('input[name="mode"]:checked').value;
@@ -104,7 +103,7 @@ async function run() {
   startButton.disabled = true;
   stopButton.disabled = false;
   status('Streaming…', 'running');
-  tick = setInterval(() => showMetrics(metrics), 100);
+  const tick = setInterval(() => showMetrics(metrics), 100);
   try {
     if (!prompt) throw new Error('Enter a message first.');
     const endpoint = simulation ? 'http://127.0.0.1:1234'
@@ -152,7 +151,6 @@ async function run() {
     if (!cancelled && !simulation) addEvent('Check your model name, running server, and browser CORS settings.');
   } finally {
     clearInterval(tick);
-    tick = null;
     metrics.finish();
     showMetrics(metrics);
     controller = null;
