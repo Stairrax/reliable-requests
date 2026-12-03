@@ -6,7 +6,7 @@ import { startDemoServer } from '../examples/demo/server.mjs';
 
 const engines = { chromium, firefox, webkit };
 const engineName = process.env.BROWSER_ENGINE || 'chromium';
-if (!Object.prototype.hasOwnProperty.call(engines, engineName)) {
+if (!Object.hasOwn(engines, engineName)) {
   throw new Error('BROWSER_ENGINE must be chromium, firefox, or webkit');
 }
 
@@ -108,13 +108,13 @@ try {
   await page.locator('#protocol').selectOption('openai');
   await page.locator('#endpoint').fill(url + '/completion-test');
   await page.locator('#model').fill('synthetic');
+  const routeUrl = url + '/completion-test/v1/chat/completions';
   for (const [reason, expectedStatus] of [
     ['length', 'Output limit reached'],
     ['content_filter', 'Response filtered'],
     ['stop', 'Completed'],
   ]) {
     let calls = 0;
-    const routeUrl = url + '/completion-test/v1/chat/completions';
     await page.route(routeUrl, route => {
       calls++;
       return route.fulfill({

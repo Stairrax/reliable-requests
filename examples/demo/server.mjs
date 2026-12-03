@@ -1,7 +1,7 @@
 // Small localhost-only static server. It does not proxy model requests or store messages.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
