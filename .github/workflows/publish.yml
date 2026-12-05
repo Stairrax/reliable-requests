@@ -11,12 +11,23 @@ on:
       - 'package-lock.json'
       - 'scripts/**'
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Existing stable release version without v (required for publication)'
+        type: string
+        required: false
+        default: ''
+      publish:
+        description: 'Publish the verified existing release to npm'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: npm-publish-${{ github.ref }}
+  group: npm-publish-${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && 'stable' || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -24,9 +35,39 @@ jobs:
     if: github.event_name != 'release' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      version: ${{ steps.release.outputs.version }}
     steps:
+      - name: Resolve existing stable release
+        id: release
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "Stairrax/reliable-requests"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            test "$GITHUB_REF" = "refs/heads/main"
+            version="$REQUESTED_VERSION"
+          else
+            version="${EVENT_TAG#v}"
+            test "$GITHUB_REF" = "refs/tags/v$version"
+          fi
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          tag="v$version"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" |
+            jq -e --arg tag "$tag" '.tag_name == $tag and (.draft | not) and (.prerelease | not) and .published_at != null' > /dev/null
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$tag"
+          fi
+          printf 'version=%s\nref=refs/tags/%s\n' "$version" "$tag" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v6
         with:
+          ref: ${{ steps.release.outputs.ref || github.ref }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -37,14 +78,20 @@ jobs:
           package-manager-cache: false
 
       - name: Verify release tag and source
-        if: github.event_name == 'release'
+        if: steps.release.outputs.version != ''
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -euo pipefail
-          version="$(node -p "require('./package.json').version")"
-          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          test "$GITHUB_REF" = "refs/tags/v$version"
+          test "$(node -p "require('./package.json').version")" = "$RELEASE_VERSION"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/v$RELEASE_VERSION^{commit}")"
           git merge-base --is-ancestor HEAD origin/main
+          if [[ "$GITHUB_EVENT_NAME" == "release" ]]; then
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          else
+            git diff --exit-code HEAD "$GITHUB_SHA" -- package.json package-lock.json index.js index.d.ts src/ README.md LICENSE CHANGELOG.md docs/USAGE.md docs/STREAM_CONTRACT.md docs/MODEL_COMPATIBILITY.md
+          fi
 
       - run: npm ci
       - run: npm run check
@@ -68,7 +115,11 @@ jobs:
           retention-days: 7
 
   publish:
-    if: github.event_name == 'release' && !github.event.release.prerelease && github.repository == 'Stairrax/reliable-requests'
+    if: >-
+      github.repository == 'Stairrax/reliable-requests' &&
+      needs.verify.outputs.version != '' &&
+      ((github.event_name == 'release' && !github.event.release.prerelease) ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'))
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -89,8 +140,26 @@ jobs:
 
       - name: Publish verified archive
         working-directory: ${{ runner.temp }}/npm-release
+        env:
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
           sha256sum -c SHA256SUMS
+          npm view reliable-requests versions --json --registry=https://registry.npmjs.org/ > versions.json
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import assert from "node:assert/strict";
+            const versions = JSON.parse(readFileSync("versions.json", "utf8"));
+            const published = Array.isArray(versions) ? versions : [versions];
+            const version = process.env.RELEASE_VERSION;
+            assert.ok(!published.includes(version), "Version is already published");
+            const requested = version.split(".").map(BigInt);
+            for (const previous of published) {
+              if (!/^\d+\.\d+\.\d+$/.test(previous)) continue;
+              const parts = previous.split(".").map(BigInt);
+              const index = parts.findIndex((part, i) => part !== requested[i]);
+              assert.ok(index < 0 || parts[index] < requested[index], "A newer stable version is already published");
+            }
+          '
           npm publish ./package.tgz --access public --ignore-scripts --provenance
