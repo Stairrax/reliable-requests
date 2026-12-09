@@ -20,14 +20,38 @@ export class RequestTimeoutError extends Error {
   }
 }
 
+export const DEFAULT_ERROR_BODY_TIMEOUT_MS = 5_000;
+
+export function validateErrorBodyTimeoutMs(value) {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 2_147_483_647) {
+    throw new RangeError('errorBodyTimeoutMs must be an integer between 0 and 2147483647');
+  }
+}
+
 export class HttpError extends Error {
-  constructor(response, attempts) {
+  #bodyTimer;
+
+  constructor(response, attempts, errorBodyTimeoutMs = 0) {
     super(`HTTP ${response.status} ${response.statusText || ''}`.trim());
     this.name = 'HttpError';
     this.code = 'HTTP_ERROR';
     this.status = response.status;
     this.response = response;
     this.attempts = attempts;
+    validateErrorBodyTimeoutMs(errorBodyTimeoutMs);
+    if (errorBodyTimeoutMs > 0 && response.body && !response.bodyUsed && !response.body.locked) {
+      this.#bodyTimer = setTimeout(() => {
+        this.#bodyTimer = undefined;
+        if (!response.bodyUsed && !response.body.locked) discardResponse(response);
+      }, errorBodyTimeoutMs);
+      this.#bodyTimer.unref?.();
+    }
+  }
+
+  async discardBody() {
+    clearTimeout(this.#bodyTimer);
+    this.#bodyTimer = undefined;
+    await this.response.body?.cancel();
   }
 }
 
@@ -42,6 +66,7 @@ export async function reliableRequest(input, options = {}) {
   const {
     timeoutMs = 30_000,
     retries = 2,
+    errorBodyTimeoutMs = DEFAULT_ERROR_BODY_TIMEOUT_MS,
     consume,
     fetchImpl = globalThis.fetch,
     shouldRetryError = defaultShouldRetryError,
@@ -51,6 +76,7 @@ export async function reliableRequest(input, options = {}) {
   if (typeof input !== 'string' && !(input instanceof URL)) throw new TypeError('input must be a URL string or URL');
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) throw new RangeError('timeoutMs must be a positive integer');
   if (!Number.isSafeInteger(retries) || retries < 0) throw new RangeError('retries must be a non-negative integer');
+  validateErrorBodyTimeoutMs(errorBodyTimeoutMs);
   if (consume !== undefined && typeof consume !== 'function') throw new TypeError('consume must be a function');
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
   if (typeof shouldRetryError !== 'function') throw new TypeError('shouldRetryError must be a function');
@@ -107,8 +133,9 @@ export async function reliableRequest(input, options = {}) {
         checkDeadline();
       }
       if (!response.ok) {
-        const error = new HttpError(response, attempt);
-        if (!canRetry || attempt > retries || !isRetryableStatus(response.status)) throw error;
+        if (!canRetry || attempt > retries || !isRetryableStatus(response.status)) {
+          throw new HttpError(response, attempt, errorBodyTimeoutMs);
+        }
         discardResponse(response);
         await waitToRetry(attempt, response);
         continue;
