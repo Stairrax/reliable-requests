@@ -12,6 +12,7 @@ export type FetchImplementation = (input: string | URL, init?: RequestInit) => P
 export interface RequestOptions extends RequestInit {
   timeoutMs?: number;
   retries?: number;
+  errorBodyTimeoutMs?: number;
   fetchImpl?: FetchImplementation;
   shouldRetryError?: RetryPredicate;
 }
@@ -44,6 +45,7 @@ export interface StreamLocalChatOptions {
   firstTextTimeoutMs?: number;
   idleTimeoutMs?: number;
   retries?: number;
+  errorBodyTimeoutMs?: number;
   signal?: AbortSignal;
   onEvent: (event: StreamEvent) => void;
   headers?: HeadersInit;
@@ -88,11 +90,12 @@ export class RequestTimeoutError extends Error {
 }
 
 export class HttpError extends Error {
-  constructor(response: Response, attempts: number);
+  constructor(response: Response, attempts: number, errorBodyTimeoutMs?: number);
   code: 'HTTP_ERROR';
   status: number;
   response: Response;
   attempts: number;
+  discardBody(): Promise<void>;
 }
 
 export type StreamTimeoutPhase = 'first-text' | 'idle';
