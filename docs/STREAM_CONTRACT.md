@@ -38,13 +38,17 @@ With visible text followed by a recoverable failure, the normal sequence is:
 
 The reset is emitted after the retry delay, before the next attempt and before its first delta. If no text was emitted, reset is omitted. If cancelled during the delay, no reset or next attempt is emitted. If a callback throws, the exception is propagated without another request. A terminal failure does not automatically clear visible text; the application must choose how to mark or remove a failed answer. The UI must process reset synchronously before appending later deltas.
 
+## HTTP error body ownership
+
+A final HTTP error retains its response headers and a temporarily readable body. By default an untouched, unlocked error body is cancelled after 5,000 ms. Both APIs accept `errorBodyTimeoutMs` (0 disables automatic cleanup). Reading, locking or cloning transfers body cleanup responsibility to the caller. `HttpError.discardBody()` explicitly cancels the body and rejects if it is locked. Intermediate retry response bodies are discarded immediately. This separate cleanup window does not change successful stream completion, retry/reset ordering or operation deadlines.
+
 ## Timeout scope
 
 The default streaming timeout is 120,000 ms; the general request wrapper defaults to 30,000 ms. Both cover their respective total operations, including retry delays (and response consumption when applicable). A synchronous callback cannot be preempted.
 
 Optional `firstTextTimeoutMs` measures from each attempt's request start (including response headers) to the first nonempty text delta. Optional `idleTimeoutMs` starts after the first nonempty text delta and restarts at each subsequent nonempty text delta. It also covers waiting for the completion marker after the last text. Heartbeats, role metadata, empty deltas and incomplete protocol frames do not restart either clock. A valid completion without any text succeeds if received within the active deadlines.
 
-Both options are disabled when omitted and otherwise require integer milliseconds from 1 to 2147483647. Phase clocks are per attempt and inactive during retry backoff. The total deadline always remains active. A phase timeout aborts the operation with `StreamTimeoutError` (`code: 'STREAM_TIMEOUT'`, `phase: 'first-text' | 'idle'`, `timeoutMs`); it is terminal and does not trigger a retry or reset. Already emitted text stays visible. Total timeout and caller cancellation keep their existing error types. No change is made to `reliableRequest` options.
+Both options are disabled when omitted and otherwise require integer milliseconds from 1 to 2147483647. Phase clocks are per attempt and inactive during retry backoff. The total deadline always remains active. A phase timeout aborts the operation with `StreamTimeoutError` (`code: 'STREAM_TIMEOUT'`, `phase: 'first-text' | 'idle'`, `timeoutMs`); it is terminal and does not trigger a retry or reset. Already emitted text stays visible. Total timeout and caller cancellation keep their existing error types. These phase-specific options do not apply to `reliableRequest`.
 
 ## Optional live recovery check
 
