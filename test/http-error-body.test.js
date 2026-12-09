@@ -131,12 +131,13 @@ for (const [name, request] of clients) {
   });
 }
 
-test('default cleanup automatically cancels an abandoned error response', { timeout: 10000 }, async () => {
+test('default cleanup automatically cancels an abandoned error response', { timeout: 10000 }, async t => {
   const pending = pendingResponse();
   const error = await getError(reliableRequest('http://127.0.0.1', {
     retries: 0, fetchImpl: async () => pending.response,
   }));
   const keepAlive = setInterval(() => {}, 1000);
+  t.after(() => clearInterval(keepAlive));
   try {
     await pending.cancelled;
     assert.equal(error.response.bodyUsed, true);
