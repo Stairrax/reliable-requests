@@ -34,6 +34,8 @@ new StreamTimeoutError('headers', 100);`, 2345],
 const params: OpenAIRequestParams = { stream: false };`, 2353],
   ['request-param-type', `import type { OllamaRequestParams } from 'reliable-requests';
 const params: OllamaRequestParams = { options: { temperature: () => 1 } };`, 2322],
+  ['collect-text-callback', `import type { CollectTextOptions } from 'reliable-requests';
+const opts: CollectTextOptions = { endpoint: 'http://localhost', model: 'x', messages: [], onEvent() {} };`, 2322],
   ['readonly', `import { createStreamMetrics } from 'reliable-requests';
 createStreamMetrics().snapshot().attempts = 2;`, 2540],
 ];
