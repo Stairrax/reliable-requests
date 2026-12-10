@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add optional protocol-specific generation parameters (OpenAI-compatible sampling and output limits; Ollama options and keep_alive), protecting required stream fields and reusing a single serialized payload across retries.
+- Validate default-fetch URLs before retrying while retaining browser relative URLs and custom transport URL resolution.
+- Preserve custom transport timeout diagnostics; document strict boolean retry predicates and improve incomplete JSON response diagnostics without changing retry or completion rules.
 - Preserve the exact caller cancellation reason in both APIs, including non-Error values. Default cancellation still uses AbortError; custom cancellation reasons change the public error contract.
 - Preserve model endpoint query parameters and reject URL fragments instead of silently removing them.
 - Update the security policy for published 0.x releases and include it in the npm archive.
