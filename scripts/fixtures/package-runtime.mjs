@@ -6,7 +6,7 @@ assert.deepEqual(Object.keys(api).sort(), [
   'HttpError', 'InvalidStreamEventError', 'ModelRedirectError',
   'RequestTimeoutError', 'StreamEventTooLongError', 'StreamInterruptedError',
   'StreamLineTooLongError', 'StreamTimeoutError', 'UnsupportedModelOutputError',
-  'createStreamMetrics', 'reliableRequest', 'streamLocalChat',
+  'collectText', 'createStreamMetrics', 'reliableRequest', 'streamLocalChat',
 ].sort());
 await assert.rejects(import('reliable-requests/src/index.js'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
 
@@ -50,6 +50,9 @@ try {
         if (event.type === 'delta') answer += event.text;
       },
     });
+    assert.equal(await api.collectText({
+      endpoint, protocol, model: 'fixture', messages: [{ role: 'user', content: 'Hello' }],
+    }), 'Привет');
     assert.equal(answer, 'Привет');
     assert.deepEqual(result, { attempts: 1, finishReason: 'stop' });
     assert.equal(metrics.snapshot().completed, true);
