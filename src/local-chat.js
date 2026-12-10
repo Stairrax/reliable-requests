@@ -483,3 +483,14 @@ export async function streamLocalChat({
   }
 }
 
+export async function collectText(options) {
+  const chunks = [];
+  await streamLocalChat({
+    ...options,
+    onEvent(event) {
+      if (event.type === 'reset') chunks.length = 0;
+      if (event.type === 'delta') chunks.push(event.text);
+    },
+  });
+  return chunks.join('');
+}
