@@ -41,7 +41,7 @@ try {
   const [packed] = JSON.parse(npm(['pack', '--json', '--ignore-scripts', '--pack-destination', temporary], root));
   assert.equal(packed.version, source.version);
   const paths = packed.files.map(file => file.path);
-  const requiredFiles = ['index.js', 'index.d.ts', 'package.json', 'README.md', 'LICENSE', 'docs/USAGE.md', 'docs/STREAM_CONTRACT.md', 'docs/MODEL_COMPATIBILITY.md', 'CHANGELOG.md'];
+  const requiredFiles = ['index.js', 'index.d.ts', 'package.json', 'README.md', 'LICENSE', 'docs/USAGE.md', 'docs/STREAM_CONTRACT.md', 'docs/MODEL_COMPATIBILITY.md', 'CHANGELOG.md', 'SECURITY.md'];
   for (const required of requiredFiles) {
     assert.ok(paths.includes(required), `Missing ${required}`);
   }

@@ -51,7 +51,8 @@
     "docs/USAGE.md",
     "docs/STREAM_CONTRACT.md",
     "docs/MODEL_COMPATIBILITY.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "SECURITY.md"
   ],
   "repository": {
     "type": "git",
