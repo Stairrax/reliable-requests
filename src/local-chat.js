@@ -484,6 +484,7 @@ export async function streamLocalChat({
 }
 
 export async function collectText(options) {
+  if (options?.onEvent !== undefined) throw new TypeError('collectText does not accept onEvent');
   const chunks = [];
   await streamLocalChat({
     ...options,
