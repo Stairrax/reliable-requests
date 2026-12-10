@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Preserve the exact caller cancellation reason in both APIs, including non-Error values. Default cancellation still uses AbortError; custom cancellation reasons change the public error contract.
+- Preserve model endpoint query parameters and reject URL fragments instead of silently removing them.
+- Update the security policy for published 0.x releases and include it in the npm archive.
 - Bound the lifetime of untouched terminal HTTP error bodies in both APIs to 5 seconds by default; add configurable `errorBodyTimeoutMs` (0 restores caller-managed ownership) and `HttpError.discardBody()`. This changes the error-body lifetime contract; callers who defer reading must explicitly opt out.
 - Discard intermediate HTTP error bodies immediately and add socket-level regression tests.
 
