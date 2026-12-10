@@ -3,7 +3,6 @@ import {
   defaultShouldRetryError,
   retryDelayMs,
   pause,
-  abortError,
   discardResponse,
 } from './retry.js';
 
@@ -92,8 +91,8 @@ export async function reliableRequest(input, options = {}) {
     rejectStopped(error);
     controller.abort(error);
   };
-  const onCallerAbort = () => stop(abortError());
-  if (callerSignal?.aborted) throw abortError();
+  const onCallerAbort = () => stop(callerSignal.reason);
+  if (callerSignal?.aborted) throw callerSignal.reason;
   callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
   const started = performance.now();
   const remaining = () => timeoutMs - (performance.now() - started);
