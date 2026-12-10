@@ -15,6 +15,10 @@ This document records the current behavior of `streamLocalChat`. It does not int
 
 A completion reason is metadata, not a substitute for the completion marker. A successful protocol completion can still represent truncated text (for example, reason `length`). No reason is fabricated when the server omits it. Each attempt starts with a fresh parser and completion state.
 
+## Endpoint handling
+
+The model endpoint is an HTTP(S) base URL. Query parameters are preserved when the protocol-specific chat path is appended. Fragments are rejected before transport, including an empty trailing #. URL credentials remain unsupported. Remote retry and redirect policies are unchanged.
+
 ## Retry decisions
 
 | Failure | Eligible for another attempt? |
@@ -48,7 +52,7 @@ The default streaming timeout is 120,000 ms; the general request wrapper default
 
 Optional `firstTextTimeoutMs` measures from each attempt's request start (including response headers) to the first nonempty text delta. Optional `idleTimeoutMs` starts after the first nonempty text delta and restarts at each subsequent nonempty text delta. It also covers waiting for the completion marker after the last text. Heartbeats, role metadata, empty deltas and incomplete protocol frames do not restart either clock. A valid completion without any text succeeds if received within the active deadlines.
 
-Both options are disabled when omitted and otherwise require integer milliseconds from 1 to 2147483647. Phase clocks are per attempt and inactive during retry backoff. The total deadline always remains active. A phase timeout aborts the operation with `StreamTimeoutError` (`code: 'STREAM_TIMEOUT'`, `phase: 'first-text' | 'idle'`, `timeoutMs`); it is terminal and does not trigger a retry or reset. Already emitted text stays visible. Total timeout and caller cancellation keep their existing error types. These phase-specific options do not apply to `reliableRequest`.
+Both options are disabled when omitted and otherwise require integer milliseconds from 1 to 2147483647. Phase clocks are per attempt and inactive during retry backoff. The total deadline always remains active. A phase timeout aborts the operation with `StreamTimeoutError` (`code: 'STREAM_TIMEOUT'`, `phase: 'first-text' | 'idle'`, `timeoutMs`); it is terminal and does not trigger a retry or reset. Already emitted text stays visible. Total timeout rejects with RequestTimeoutError. Caller cancellation rejects with the exact caller signal.reason, including non-Error values; cancellation is terminal and does not trigger a retry or reset. With a default abort(), the platform's AbortError is preserved. These phase-specific options do not apply to `reliableRequest`.
 
 ## Optional live recovery check
 
