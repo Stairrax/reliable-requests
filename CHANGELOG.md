@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Bound the lifetime of untouched terminal HTTP error bodies in both APIs to 5 seconds by default; add configurable `errorBodyTimeoutMs` (0 restores caller-managed ownership) and `HttpError.discardBody()`. This changes the error-body lifetime contract; callers who defer reading must explicitly opt out.
+- Discard intermediate HTTP error bodies immediately and add socket-level regression tests.
+
 ## 0.3.1 — prepared 2026-12-02
 
 - Harden retry-delay cancellation and listener cleanup.

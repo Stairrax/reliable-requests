@@ -178,7 +178,22 @@ Both APIs accept an optional synchronous shouldRetryError(error, { attempt, meth
 
 The general `reliableRequest` wrapper never retries `POST`, `PUT`, `PATCH`, or `DELETE`. Repeating one could create a duplicate operation or charge twice. If your API has an idempotency key contract, put a separate, explicit retry policy around that operation.
 
-An unsuccessful final response throws `HttpError` with `status`, `response`, and `attempts`. The response body remains available for diagnosis. Transport errors retain their original error. Errors thrown by `consume` propagate and are not retried, because the body or a stream may already have been partly read.
+An unsuccessful final response throws `HttpError` with `status`, `response`, and `attempts`. For both APIs, an untouched, unlocked error response body is automatically cancelled after `errorBodyTimeoutMs` (default 5,000 ms; integer 0 through 2,147,483,647). This cleanup window starts when the error is created, is separate from the request deadline, and does not keep a Node.js process alive. Status and headers remain accessible.
+
+Read the error body promptly or call `await error.discardBody()` when it is not needed. Once a caller starts reading, locks the stream, or clones the response, the caller is responsible for finishing or cancelling the readers and cloned bodies. Automatic cancellation is best-effort, and is skipped for a used or locked body. Explicit discard rejects if the body is locked; cancel or release the reader first. Set `errorBodyTimeoutMs: 0` to retain the previous unlimited error-body ownership behavior; in this mode always consume or cancel the body yourself. Manually constructing `HttpError(response, attempts)` does not schedule automatic cancellation unless a third timeout argument is supplied. Retryable intermediate HTTP response bodies are discarded immediately, and successful responses are not affected.
+
+```js
+try {
+  await reliableRequest(url);
+} catch (error) {
+  if (error instanceof HttpError) {
+    console.error(error.status);
+    await error.discardBody();
+  }
+  throw error;
+}
+```
+Transport errors retain their original error. Errors thrown by `consume` propagate and are not retried, because the body or a stream may already have been partly read.
 
 Pass ordinary `fetch` options such as `headers`, `credentials`, and `method` alongside the options above. The first argument must be a URL string or `URL`; `Request` objects are not supported because their bodies may be one-shot. `fetchImpl` is available for tests or a compatible custom implementation.
 

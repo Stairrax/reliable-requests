@@ -1,4 +1,4 @@
-import { reliableRequest, HttpError, RequestTimeoutError } from './index.js';
+import { reliableRequest, HttpError, RequestTimeoutError, DEFAULT_ERROR_BODY_TIMEOUT_MS, validateErrorBodyTimeoutMs } from './index.js';
 import { createLineParser, createSseParser, StreamLineTooLongError, StreamEventTooLongError } from './sse.js';
 import { parseEndpoint, isLoopback } from './endpoint.js';
 import { parseEvent, openaiChoice, ollamaMessage, InvalidStreamEventError } from './stream-events.js';
@@ -206,6 +206,7 @@ export async function streamLocalChat({
   firstTextTimeoutMs,
   idleTimeoutMs,
   retries = 2,
+  errorBodyTimeoutMs = DEFAULT_ERROR_BODY_TIMEOUT_MS,
   signal,
   onEvent,
   headers,
@@ -228,6 +229,7 @@ export async function streamLocalChat({
     }
   }
   if (!Number.isSafeInteger(retries) || retries < 0) throw new RangeError('invalid retries');
+  validateErrorBodyTimeoutMs(errorBodyTimeoutMs);
   if (!Number.isSafeInteger(maxLineChars) || maxLineChars < 1 || maxLineChars > HARD_MAX_LINE_CHARS) {
     throw new RangeError('maxLineChars must be an integer between 1 and 4194304');
   }
@@ -331,6 +333,7 @@ export async function streamLocalChat({
           body,
           headers: requestHeaders,
           retries: 0,
+          errorBodyTimeoutMs,
           redirect: 'manual',
           timeoutMs: remaining,
           signal: controller.signal,
@@ -380,7 +383,7 @@ export async function streamLocalChat({
         if (!shouldRetryStream(error, attempt, networkPhase, shouldRetryError)) throw error;
 
         const response = error instanceof HttpError ? error.response : undefined;
-        if (response) discardResponse(response);
+        if (response) void error.discardBody().catch(() => {});
         const delayMs = retryDelayMs({ attempt, response, remainingMs: remainingMs() });
         if (delayMs === null) {
           throw new RequestTimeoutError(timeoutMs, 'Retry delay cannot fit within the ' + timeoutMs + ' ms total timeout');
