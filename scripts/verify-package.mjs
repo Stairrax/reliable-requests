@@ -30,6 +30,10 @@ streamLocalChat({ endpoint: 'http://localhost', model: 'x', messages: [] });`, 2
 streamLocalChat({ endpoint: 'http://localhost', model: 'x', messages: [], idleTimeoutMs: '100', onEvent() {} });`, 2322],
   ['timeout-phase', `import { StreamTimeoutError } from 'reliable-requests';
 new StreamTimeoutError('headers', 100);`, 2345],
+  ['request-param-reserved', `import type { OpenAIRequestParams } from 'reliable-requests';
+const params: OpenAIRequestParams = { stream: false };`, 2353],
+  ['request-param-type', `import type { OllamaRequestParams } from 'reliable-requests';
+const params: OllamaRequestParams = { options: { temperature: () => 1 } };`, 2322],
   ['readonly', `import { createStreamMetrics } from 'reliable-requests';
 createStreamMetrics().snapshot().attempts = 2;`, 2540],
 ];

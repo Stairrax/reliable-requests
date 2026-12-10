@@ -19,6 +19,7 @@ const metrics = createStreamMetrics({ now: () => 0 });
 const result: StreamResult = await streamLocalChat({
   endpoint: new URL('http://localhost:11434'), protocol: 'ollama', model: 'fixture',
   messages: [{ role: 'user', content: text }],
+  requestParams: { options: { temperature: 0.5, num_predict: 100, stop: ['end'] }, keep_alive: '5m' },
   signal: new AbortController().signal,
   firstTextTimeoutMs: 5000, idleTimeoutMs: 1000,
   headers: new Headers(), maxLineChars: 1024, maxEventChars: 2048,
@@ -55,3 +56,6 @@ const errors: Error[] = [
 const code: 'HTTP_ERROR' = new HttpError(response, 1).code;
 const phase: StreamTimeoutPhase = new StreamTimeoutError('first-text', 100).phase;
 const timeoutCode: 'STREAM_TIMEOUT' = new StreamTimeoutError('idle', 100).code;
+
+const openaiParams: import('reliable-requests').OpenAIRequestParams = { temperature: 0.7, max_tokens: 100, stop: ['end'], logit_bias: { '123': -10 } };
+const openaiResult: StreamResult = await streamLocalChat({ endpoint: 'http://localhost', model: 'fixture', messages: [], requestParams: openaiParams, onEvent() {} });

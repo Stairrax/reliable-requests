@@ -36,11 +36,31 @@ export interface ChatMessage {
   content: string;
 }
 
+export interface OpenAIRequestParams {
+  temperature?: number;
+  top_p?: number;
+  max_tokens?: number;
+  max_completion_tokens?: number;
+  seed?: number;
+  frequency_penalty?: number;
+  presence_penalty?: number;
+  stop?: string | readonly string[];
+  logit_bias?: Record<string, number>;
+}
+
+export type JsonValue = null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
+
+export interface OllamaRequestParams {
+  options?: { readonly [key: string]: JsonValue };
+  keep_alive?: string | number;
+}
+
 export interface StreamLocalChatOptions {
   endpoint: string | URL;
   protocol?: ModelProtocol;
   model: string;
   messages: ChatMessage[];
+  requestParams?: OpenAIRequestParams | OllamaRequestParams;
   timeoutMs?: number;
   firstTextTimeoutMs?: number;
   idleTimeoutMs?: number;

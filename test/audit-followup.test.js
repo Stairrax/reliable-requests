@@ -207,7 +207,7 @@ test('RR-07 audit scenario: oversized Retry-After retains specific delay diagnos
   assert.deepEqual(events, ['attempt']);
 });
 
-test('RR-07 characterization: custom transport timeout message is replaced by stream timeout message', async () => {
+test('RR-07: custom transport timeout preserves its exact identity and diagnosis', async () => {
   const original = new RequestTimeoutError(123, 'Specific upstream timeout diagnosis');
   let calls = 0;
   await assert.rejects(chat({
@@ -219,9 +219,9 @@ test('RR-07 characterization: custom transport timeout message is replaced by st
     },
   }), error => {
     assert.ok(error instanceof RequestTimeoutError);
-    assert.notEqual(error, original);
-    assert.equal(error.timeoutMs, 1000);
-    assert.equal(error.message, 'Request exceeded the 1000 ms total timeout');
+    assert.equal(error, original);
+    assert.equal(error.timeoutMs, 123);
+    assert.equal(error.message, 'Specific upstream timeout diagnosis');
     return true;
   });
   assert.equal(calls, 1);

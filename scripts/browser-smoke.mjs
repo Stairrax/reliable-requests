@@ -22,6 +22,12 @@ try {
   const publicExports = await page.evaluate(async () => Object.keys(await import('/index.js')));
   assert.ok(publicExports.includes('streamLocalChat'));
   assert.ok(publicExports.includes('reliableRequest'));
+  const relativeUrlWorks = await page.evaluate(async () => {
+    const { reliableRequest } = await import('/index.js');
+    const response = await reliableRequest('/index.js', { retries: 0 });
+    return response.ok && (await response.text()).includes('reliableRequest');
+  });
+  assert.equal(relativeUrlWorks, true);
   assert.ok(publicExports.includes('createStreamMetrics'));
   assert.equal(await page.title(), 'Reliable Requests — Stream Lab');
   assert.equal(await page.locator('#liveConfig').isHidden(), true);

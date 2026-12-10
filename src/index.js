@@ -56,6 +56,17 @@ export class HttpError extends Error {
 
 const SAFE_METHODS = new Set(['GET', 'HEAD']);
 
+function validateNativeFetchUrl(input) {
+  let url;
+  try {
+    const base = globalThis.document?.baseURI ?? globalThis.location?.href;
+    url = new URL(input, base);
+  } catch {
+    throw new TypeError('input must be a valid URL for this fetch environment');
+  }
+  if (url.username || url.password) throw new TypeError('fetch URL must not contain credentials');
+}
+
 /**
  * @param {string|URL} input URL to fetch. Request objects are deliberately unsupported.
  * @param {object} options fetch options plus timeoutMs, retries, consume, fetchImpl, shouldRetryError.
@@ -78,6 +89,7 @@ export async function reliableRequest(input, options = {}) {
   validateErrorBodyTimeoutMs(errorBodyTimeoutMs);
   if (consume !== undefined && typeof consume !== 'function') throw new TypeError('consume must be a function');
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
+  if (fetchImpl === globalThis.fetch) validateNativeFetchUrl(input);
   if (typeof shouldRetryError !== 'function') throw new TypeError('shouldRetryError must be a function');
   const method = String(init.method || 'GET').toUpperCase();
   const canRetry = SAFE_METHODS.has(method);
