@@ -239,6 +239,7 @@ export async function streamLocalChat({
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
   if (typeof shouldRetryError !== 'function') throw new TypeError('shouldRetryError must be a function');
   const url = parseEndpoint(endpoint);
+  if (url.href.includes('#')) throw new TypeError('endpoint must not contain a fragment');
   if (retries > 0 && !isLoopback(url) && !allowRemoteRetries) {
     throw new Error('Retries for remote servers require allowRemoteRetries: true');
   }
@@ -249,8 +250,6 @@ export async function streamLocalChat({
     const versionPath = path.endsWith('/v1') ? path : path + '/v1';
     url.pathname = versionPath + '/chat/completions';
   }
-  url.search = '';
-  url.hash = '';
   const requestHeaders = new Headers(headers);
   requestHeaders.set('content-type', 'application/json');
   const payload = { model, messages, stream: true };
@@ -258,11 +257,17 @@ export async function streamLocalChat({
   const body = JSON.stringify(payload);
   const controller = new AbortController();
   let expired = false;
-  const callerAbort = () => controller.abort();
-  if (signal?.aborted) throw abortError();
+  let callerCancelled = false;
+  const callerAbort = () => {
+    if (controller.signal.aborted) return;
+    callerCancelled = true;
+    controller.abort(signal.reason);
+  };
+  if (signal?.aborted) throw signal.reason;
   signal?.addEventListener('abort', callerAbort, { once: true });
   const started = performance.now();
   const timer = setTimeout(() => {
+    if (callerCancelled) return;
     expired = true;
     controller.abort();
   }, timeoutMs);
@@ -296,6 +301,7 @@ export async function streamLocalChat({
     phaseTimer = setTimeout(expirePhase, limit);
   };
   const checkDeadline = () => {
+    if (callerCancelled) throw signal.reason;
     if (expired || remainingMs() <= 0) {
       expired = true;
       controller.abort();
@@ -374,13 +380,16 @@ export async function streamLocalChat({
       } catch (error) {
         try {
           if (callbackFailed) throw error;
+          if (callerCancelled) throw signal.reason;
           if (expired || error instanceof RequestTimeoutError) throw new RequestTimeoutError(timeoutMs);
           checkDeadline();
         } finally {
           clearPhase();
         }
         if (attempt > retries || error?.name === 'AbortError') throw error;
-        if (!shouldRetryStream(error, attempt, networkPhase, shouldRetryError)) throw error;
+        const retryable = shouldRetryStream(error, attempt, networkPhase, shouldRetryError);
+        checkDeadline();
+        if (!retryable) throw error;
 
         const response = error instanceof HttpError ? error.response : undefined;
         if (response) void error.discardBody().catch(() => {});
@@ -393,6 +402,7 @@ export async function streamLocalChat({
         try {
           await pause(delayMs, controller.signal);
         } catch (waitError) {
+          if (callerCancelled) throw signal.reason;
           if (expired) throw new RequestTimeoutError(timeoutMs);
           throw waitError;
         }
