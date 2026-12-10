@@ -55,6 +55,63 @@ const MAX_DECODE_CHUNK_BYTES = 16 * 1024;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const TOOL_FINISH_REASONS = new Set(['tool_calls', 'function_call']);
+const OPENAI_NUMBER_PARAMS = new Set([
+  'temperature', 'top_p', 'max_tokens', 'max_completion_tokens',
+  'seed', 'frequency_penalty', 'presence_penalty',
+]);
+const OPENAI_PARAMS = new Set([...OPENAI_NUMBER_PARAMS, 'stop', 'logit_bias']);
+const OLLAMA_PARAMS = new Set(['options', 'keep_alive']);
+
+function isPlainRecord(value) {
+  if (value === null || typeof value !== 'object') return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function snapshotRequestParams(params, protocol) {
+  if (!isPlainRecord(params)) throw new TypeError('requestParams must be a plain object');
+  const allowed = protocol === 'openai' ? OPENAI_PARAMS : OLLAMA_PARAMS;
+  const checkKeys = value => {
+    for (const key of Object.keys(value)) {
+      if (!allowed.has(key)) throw new TypeError('requestParams contains an unsupported field for this protocol');
+    }
+  };
+  checkKeys(params);
+  const snapshot = JSON.parse(JSON.stringify(params, (_, value) => {
+    if (value === null || typeof value === 'string' || typeof value === 'boolean' ||
+        (typeof value === 'number' && Number.isFinite(value)) ||
+        Array.isArray(value) || isPlainRecord(value)) return value;
+    throw new TypeError('requestParams must contain only JSON-compatible values');
+  }));
+  if (!isPlainRecord(snapshot)) throw new TypeError('requestParams must serialize to an object');
+  checkKeys(snapshot);
+  for (const [key, value] of Object.entries(snapshot)) {
+    if (OPENAI_NUMBER_PARAMS.has(key) && typeof value !== 'number') {
+      throw new TypeError('numeric generation parameters must be finite numbers');
+    }
+    if (key === 'stop' && typeof value !== 'string' &&
+        !(Array.isArray(value) && value.every(item => typeof item === 'string'))) {
+      throw new TypeError('stop must be a string or an array of strings');
+    }
+    if (key === 'logit_bias' && (!isPlainRecord(value) ||
+        !Object.values(value).every(item => typeof item === 'number'))) {
+      throw new TypeError('logit_bias must be an object with numeric values');
+    }
+    if (key === 'options' && !isPlainRecord(value)) throw new TypeError('Ollama options must be an object');
+    if (key === 'keep_alive' && typeof value !== 'string' && typeof value !== 'number') {
+      throw new TypeError('keep_alive must be a string or a number');
+    }
+  }
+  return snapshot;
+}
+
+function interruptedResponse(response, sawText) {
+  const mediaType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+  if (!sawText && (mediaType === 'application/json' || mediaType?.endsWith('+json'))) {
+    return new StreamInterruptedError('The model stream ended before completion; the server may have returned a non-streaming JSON response. Check that stream: true is supported.');
+  }
+  return new StreamInterruptedError();
+}
 
 function isRedirect(response) {
   return response.redirected ||
@@ -112,6 +169,7 @@ async function readStream(response, {
   };
   const readEvent = protocol === 'openai' ? readOpenAIEvent : readOllamaEvent;
   let complete = false;
+  let sawText = false;
   let finishReason = null;
 
   function onLine(raw) {
@@ -121,7 +179,10 @@ async function readStream(response, {
 
     const event = readEvent(text);
     if (typeof event.finishReason === 'string') finishReason = event.finishReason;
-    if (typeof event.content === 'string' && event.content) onText(event.content);
+    if (typeof event.content === 'string' && event.content) {
+      sawText = true;
+      onText(event.content);
+    }
     if (event.done) {
       complete = true;
       return false;
@@ -166,7 +227,7 @@ async function readStream(response, {
     }
 
     checkDeadline();
-    if (!complete) throw new StreamInterruptedError();
+    if (!complete) throw interruptedResponse(response, sawText);
     return finishReason;
   } finally {
     signal.removeEventListener('abort', cancelReader);
@@ -202,6 +263,7 @@ export async function streamLocalChat({
   protocol = 'openai',
   model,
   messages,
+  requestParams = {},
   timeoutMs = 120_000,
   firstTextTimeoutMs,
   idleTimeoutMs,
@@ -252,7 +314,7 @@ export async function streamLocalChat({
   }
   const requestHeaders = new Headers(headers);
   requestHeaders.set('content-type', 'application/json');
-  const payload = { model, messages, stream: true };
+  const payload = { ...snapshotRequestParams(requestParams, protocol), model, messages, stream: true };
   if (protocol === 'openai') payload.n = 1;
   const body = JSON.stringify(payload);
   const controller = new AbortController();
@@ -381,8 +443,11 @@ export async function streamLocalChat({
         try {
           if (callbackFailed) throw error;
           if (callerCancelled) throw signal.reason;
-          if (expired || error instanceof RequestTimeoutError) throw new RequestTimeoutError(timeoutMs);
           checkDeadline();
+          if (error instanceof RequestTimeoutError) {
+            if (networkPhase !== null) throw error;
+            throw new RequestTimeoutError(timeoutMs);
+          }
         } finally {
           clearPhase();
         }
