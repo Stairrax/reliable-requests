@@ -15,6 +15,10 @@ This document records the current behavior of `streamLocalChat`. It does not int
 
 A completion reason is metadata, not a substitute for the completion marker. A successful protocol completion can still represent truncated text (for example, reason `length`). No reason is fabricated when the server omits it. Each attempt starts with a fresh parser and completion state.
 
+## Full-text convenience API (upcoming 0.4.0)
+
+collectText delegates to streamLocalChat with an internal synchronous event handler. It resolves only on successful protocol completion, returns an empty string on valid empty completion, and replaces accumulated text after every reset. It does not expose completion metadata or partial text on failure. All terminal errors and arbitrary cancellation reasons propagate unchanged, and the same retry/deadline rules apply. This helper buffers the entire current generation; protocol line/event limits do not bound total answer length.
+
 ## Endpoint handling
 
 The model endpoint is an HTTP(S) base URL. Query parameters are preserved when the protocol-specific chat path is appended. Fragments are rejected before transport, including an empty trailing #. URL credentials remain unsupported. Remote retry and redirect policies are unchanged.
