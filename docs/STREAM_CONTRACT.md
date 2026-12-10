@@ -19,6 +19,10 @@ A completion reason is metadata, not a substitute for the completion marker. A s
 
 The model endpoint is an HTTP(S) base URL. Query parameters are preserved when the protocol-specific chat path is appended. Fragments are rejected before transport, including an empty trailing #. URL credentials remain unsupported. Remote retry and redirect policies are unchanged.
 
+## Generation parameters
+
+Optional requestParams supports a limited protocol-specific set of native generation settings; see [Usage](USAGE.md). The payload is serialized once before the first attempt. Unknown top-level fields and overrides of model, messages, stream, n or unsupported output modes are rejected. Ollama uses native options; OpenAI-compatible settings are top-level. Neither protocol changes its completion or reset rules.
+
 ## Retry decisions
 
 | Failure | Eligible for another attempt? |
@@ -31,6 +35,8 @@ The model endpoint is an HTTP(S) base URL. Query parameters are preserved when t
 | Model-reported error, unsupported output, redirect, parser limit | No |
 | Exception from an event callback or retry predicate | No |
 | Cancellation, total deadline or optional stream phase timeout reached | No |
+
+The retry predicate must return literal boolean true; other values do not grant permission. A JSON content type with an incomplete response and no text may add a non-streaming response hint, without changing retry eligibility. A valid completion is never rejected solely because of its MIME type.
 
 Eligibility is not a guarantee of a retry. The remaining retry budget, total deadline, Retry-After delay and explicit remote-retry permission still apply. The transport predicate cannot override other safety rules. A fresh generation is not a continuation and can produce different text or incur another charge.
 
@@ -52,7 +58,7 @@ The default streaming timeout is 120,000 ms; the general request wrapper default
 
 Optional `firstTextTimeoutMs` measures from each attempt's request start (including response headers) to the first nonempty text delta. Optional `idleTimeoutMs` starts after the first nonempty text delta and restarts at each subsequent nonempty text delta. It also covers waiting for the completion marker after the last text. Heartbeats, role metadata, empty deltas and incomplete protocol frames do not restart either clock. A valid completion without any text succeeds if received within the active deadlines.
 
-Both options are disabled when omitted and otherwise require integer milliseconds from 1 to 2147483647. Phase clocks are per attempt and inactive during retry backoff. The total deadline always remains active. A phase timeout aborts the operation with `StreamTimeoutError` (`code: 'STREAM_TIMEOUT'`, `phase: 'first-text' | 'idle'`, `timeoutMs`); it is terminal and does not trigger a retry or reset. Already emitted text stays visible. Total timeout rejects with RequestTimeoutError. Caller cancellation rejects with the exact caller signal.reason, including non-Error values; cancellation is terminal and does not trigger a retry or reset. With a default abort(), the platform's AbortError is preserved. These phase-specific options do not apply to `reliableRequest`.
+Both options are disabled when omitted and otherwise require integer milliseconds from 1 to 2147483647. Phase clocks are per attempt and inactive during retry backoff. The total deadline always remains active. A phase timeout aborts the operation with `StreamTimeoutError` (`code: 'STREAM_TIMEOUT'`, `phase: 'first-text' | 'idle'`, `timeoutMs`); it is terminal and does not trigger a retry or reset. Already emitted text stays visible. Total timeout rejects with RequestTimeoutError using the operation timeout. A transport-supplied RequestTimeoutError retains its own identity and diagnostic when the library's deadline has not expired. Caller cancellation rejects with the exact caller signal.reason, including non-Error values; cancellation is terminal and does not trigger a retry or reset. With a default abort(), the platform's AbortError is preserved. These phase-specific options do not apply to `reliableRequest`.
 
 ## Optional live recovery check
 
