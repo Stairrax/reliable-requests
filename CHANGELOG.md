@@ -2,6 +2,8 @@
 
 ## Unreleased (planned 0.4.0)
 
+- Harden iterator cancellation and deadlines against nonconforming custom readers that never settle read or cancel. Clarify phase-timeout scope and explicit close semantics after independent review.
+
 - Add streamChat, a lazy single-use async event iterator with bounded library-side handoff, FIFO next requests, exact abort reasons and explicit return/throw cleanup. Preserve the synchronous callback contract and shared recovery logic.
 - Pause iterator idle clocks during batch delivery while retaining the total deadline; add regression, HTTP, package, browser and resource diagnostics.
 
