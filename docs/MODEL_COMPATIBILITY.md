@@ -78,6 +78,27 @@ The command starts a temporary proxy on a random loopback port. It forwards the 
 
 The proxy only connects to HTTP on `127.0.0.1`, requires its generated token, rejects browser-origin requests, and forwards at most two model requests. It does not forward upstream credentials or follow redirects. This is a local development helper, not a production proxy. `MODEL_TIMEOUT_MS` covers generation and retry together; the helper does not speed up inference.
 
+## Live iterator verification (upcoming 0.4.0)
+
+From a repository checkout, with a model server running locally:
+
+```bash
+MODEL_PROTOCOL=ollama MODEL_ENDPOINT=http://127.0.0.1:11434 MODEL_NAME=qwen2.5:0.5b npm run test:stream-chat:model
+```
+
+PowerShell:
+
+```powershell
+$env:MODEL_PROTOCOL = 'ollama'
+$env:MODEL_ENDPOINT = 'http://127.0.0.1:11434'
+$env:MODEL_NAME = 'qwen2.5:0.5b'
+npm run test:stream-chat:model
+```
+
+For LM Studio use protocol openai and endpoint http://127.0.0.1:1234/v1; for llama.cpp use its actual loopback port and exact served model ID. Set MODEL_SERVER_VERSION to the observed server version and increase MODEL_TIMEOUT_MS for slow inference. The command checks iterator completion, collectText, early break, caller cancellation, a fresh generation after cancellation and forced TCP recovery. It accepts only local HTTP endpoints at 127.0.0.1. Direct requests set a small native generation limit; the recovery proxy forwards only the minimal text payload, not generation settings.
+
+The Live Ollama workflow runs on a weekly schedule, manual dispatch and pull requests that change the live harness or workflow. It uses a version-tagged official CPU Docker image and a small Qwen model. It records the actual server version, image digest, model listing, checkout SHA and scenario results. A workflow definition alone is not evidence that the current implementation passed a real model run. Client cancellation does not prove that inference ceased on the server.
+
 ## What to record
 
 Save the commit SHA (`git rev-parse HEAD`), Node version (`node --version`), OS, server version, model ID, command, and PASS/FAIL output. Note whether the run was in Node or a browser. Do not include private prompts or credentials. A failed test needs its error and event sequence; it must not be recorded as verified support.
