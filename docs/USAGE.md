@@ -86,7 +86,7 @@ for await (const event of streamChat({
 }
 ```
 
-An early break automatically closes the iterator. If driving it manually, use `await iterator.return()` when stopping. Use the caller controller to cancel from outside the loop. The total deadline includes consumer wait time; the idle clock is paused during blocked batch delivery. Read the [iterator contract](STREAM_CONTRACT.md#async-iterator-contract-upcoming-040) for details.
+An early break automatically closes the iterator. If driving it manually, use `await iterator.return()` when stopping. Use the caller controller to cancel from outside the loop. The total deadline includes consumer wait time; the idle clock is paused during blocked batch delivery. Phase timeouts do not bound a stalled consumer. An abandoned iterator can keep an HTTP connection and Node.js deadline timers alive until the total timeout (120 seconds by default); close or abort it explicitly and choose an appropriate total timeout. Read the [iterator contract](STREAM_CONTRACT.md#async-iterator-contract-upcoming-040) for details.
 
 To exercise the synthetic iterator resource diagnostics from a repository checkout:
 
