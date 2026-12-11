@@ -48,8 +48,8 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 ## Next minor release and 1.0 criteria
 
 - [x] Priority technical audit fixes (RR-01 through RR-07, RR-P3 and RR-P5)
-- [ ] Full-text convenience API and package-consumer checks
-- [ ] AsyncIterable design and implementation with bounded buffering, cancellation during pending reads, and callback contract parity
+- [x] Full-text convenience API and package-consumer checks
+- [ ] AsyncIterable implementation and initial tests complete on development branch; CI and independent release review remain
 - [ ] Scheduled real Ollama smoke and forced-recovery CI; record server version, model, commit and results
 - [ ] Frontend, CORS and migration recipes
 - [ ] Long-duration client memory and resource checks, 100+ parallel mock streams and repeated cancellation
@@ -61,7 +61,7 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 ## Possible next improvements
 
 - User-selectable retry policy and per-attempt diagnostics
-- Maximum event size and backpressure control
+- Optional configurable backpressure tuning beyond the fixed iterator handoff
 - Fault-injection helpers developers can use in their apps
 - Concurrency controls and queue diagnostics
 

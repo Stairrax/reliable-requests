@@ -101,6 +101,27 @@ const answer = await collectText({
 
 It returns only the final successful generation, discarding partial text when a reset occurs. Use the event API for live text, partial output on failure or completion metadata.
 
+### 4. Consume an asynchronous event stream (upcoming 0.4.0)
+
+`streamChat` provides the same recovery events as an async iterator. It is not available in npm 0.3.1.
+
+```js
+import { streamChat } from 'reliable-requests';
+
+let answer = '';
+for await (const event of streamChat({
+  endpoint: 'http://127.0.0.1:11434',
+  protocol: 'ollama',
+  model: 'qwen2.5:0.5b',
+  messages: [{ role: 'user', content: 'Hello!' }],
+})) {
+  if (event.type === 'reset') answer = '';
+  if (event.type === 'delta') answer += event.text;
+}
+```
+
+The iterator starts on its first `next()`, applies backpressure to library-side reading and cancels on early loop exit. The shared total deadline remains active during slow consumption. See the [stream contract](docs/STREAM_CONTRACT.md#async-iterator-contract-upcoming-040) for precise buffering and cancellation semantics.
+
 The package also exports the underlying HTTP helper `reliableRequest`:
 
 ```js
@@ -200,6 +221,7 @@ reliable-requests/
 ├── src/
 │   ├── index.js         General HTTP wrapper
 │   ├── local-chat.js    Model streaming and recovery
+│   ├── stream-chat.js   Async event iterator
 │   ├── sse.js           Incremental stream parsers
 │   ├── stream-events.js Event validation
 │   ├── retry.js         Shared retry policy

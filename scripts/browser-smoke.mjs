@@ -32,6 +32,29 @@ try {
     });
   });
   assert.equal(collected, 'hello');
+  assert.ok(publicExports.includes('streamChat'));
+  const iteratorSmoke = await page.evaluate(async () => {
+    const { streamChat } = await import('/index.js');
+    const base = { endpoint: 'http://localhost:1234', model: 'fixture', messages: [], retries: 0 };
+    const types = [];
+    let text = '';
+    for await (const event of streamChat({ ...base,
+      fetchImpl: async () => new Response('data: {"choices":[{"delta":{"content":"hello"}}]}\n\ndata: [DONE]\n\n'),
+    })) {
+      types.push(event.type);
+      if (event.type === 'delta') text += event.text;
+    }
+    let cancelled = false;
+    const body = new ReadableStream({
+      start(c) { c.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"x"}}]}\n\n')); },
+      cancel() { cancelled = true; },
+    });
+    for await (const event of streamChat({ ...base, fetchImpl: async () => new Response(body) })) {
+      if (event.type === 'delta') break;
+    }
+    return { types, text, cancelled, locked: body.locked };
+  });
+  assert.deepEqual(iteratorSmoke, { types: ['attempt', 'delta', 'done'], text: 'hello', cancelled: true, locked: false });
   assert.ok(publicExports.includes('reliableRequest'));
   const relativeUrlWorks = await page.evaluate(async () => {
     const { reliableRequest } = await import('/index.js');

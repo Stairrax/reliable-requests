@@ -11,3 +11,4 @@ export {
   StreamEventTooLongError,
 } from './src/local-chat.js';
 export { createStreamMetrics } from './src/metrics.js';
+export { streamChat } from './src/stream-chat.js';

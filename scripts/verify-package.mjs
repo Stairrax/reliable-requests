@@ -36,6 +36,8 @@ const params: OpenAIRequestParams = { stream: false };`, 2353],
 const params: OllamaRequestParams = { options: { temperature: () => 1 } };`, 2322],
   ['collect-text-callback', `import type { CollectTextOptions } from 'reliable-requests';
 const opts: CollectTextOptions = { endpoint: 'http://localhost', model: 'x', messages: [], onEvent() {} };`, 2322],
+  ['stream-chat-callback', `import type { StreamChatOptions } from 'reliable-requests';
+const opts: StreamChatOptions = { endpoint: 'http://localhost', model: 'x', messages: [], onEvent() {} };`, 2322],
   ['readonly', `import { createStreamMetrics } from 'reliable-requests';
 createStreamMetrics().snapshot().attempts = 2;`, 2540],
 ];

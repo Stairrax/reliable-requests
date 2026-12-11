@@ -11,6 +11,7 @@ const assets = new Map([
   ['/index.js', ['../../index.js', 'text/javascript; charset=utf-8']],
   ['/src/index.js', ['../../src/index.js', 'text/javascript; charset=utf-8']],
   ['/src/local-chat.js', ['../../src/local-chat.js', 'text/javascript; charset=utf-8']],
+  ['/src/stream-chat.js', ['../../src/stream-chat.js', 'text/javascript; charset=utf-8']],
   ['/src/retry.js', ['../../src/retry.js', 'text/javascript; charset=utf-8']],
   ['/src/sse.js', ['../../src/sse.js', 'text/javascript; charset=utf-8']],
   ['/src/endpoint.js', ['../../src/endpoint.js', 'text/javascript; charset=utf-8']],

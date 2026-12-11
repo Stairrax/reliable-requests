@@ -1,6 +1,6 @@
 # Stream completion and recovery contract
 
-This document records the current behavior of `streamLocalChat`. It does not introduce a new completion mode.
+This document records the behavior of `streamLocalChat` and the upcoming async iterator. The protocol completion rules are shared.
 
 ## Completion
 
@@ -18,6 +18,20 @@ A completion reason is metadata, not a substitute for the completion marker. A s
 ## Full-text convenience API (upcoming 0.4.0)
 
 collectText delegates to streamLocalChat with an internal synchronous event handler. It resolves only on successful protocol completion, returns an empty string on valid empty completion, and replaces accumulated text after every reset. It does not expose completion metadata or partial text on failure. All terminal errors and arbitrary cancellation reasons propagate unchanged, and the same retry/deadline rules apply. This helper buffers the entire current generation; protocol line/event limits do not bound total answer length.
+
+## Async iterator contract (upcoming 0.4.0)
+
+`streamChat(options)` accepts the model-stream options except `onEvent`. It returns a single-use async iterator of the same discriminated event union. Construction performs no I/O and registers no caller abort listener; validation and the deadline start with the first `next()`. Concurrent pending `next()` calls are served in FIFO order.
+
+All event types are delivered through one bounded handoff. The iterator holds at most one event awaiting a consumer; the synchronous parser can additionally accumulate the valid text events of one decoded 16 KiB slice. The current transport chunk, partially framed protocol line/event, transport buffers and caller-owned results are separate memory costs. An individual event can span slices and is subject to the existing protocol limits. A caller can also allocate memory by issuing arbitrarily many concurrent next requests. There is no unbounded library-side queue of generated events, but no guarantee about total process memory or instantaneous network-level backpressure.
+
+The parser flushes already recognized valid text before propagating a subsequent protocol error in that slice, unless cancellation or a deadline prevents delivery. The consumer must clear its previous answer on reset, just as with the callback API. Completion metadata is available on the done event; it is not returned through a separate result promise.
+
+In the iterator path the first nonempty parsed text switches the first-text clock to idle. The idle clock is suspended while a batch of events is being handed off, and resumes with its remaining budget. The overall timeout continues throughout delivery, including a stalled consumer. Neither phase timeout limits time spent waiting for the consumer. The callback path retains its existing synchronous delivery and phase-clock rules.
+
+`break`, `return()` or an exception in a for-await loop closes the iterator and requests transport cancellation; `return()` waits for the producer to settle and pending next calls finish with done. `throw(reason)` closes it and rejects with the supplied value. Explicit close discards unread events and any as-yet-unobserved terminal error. It is an instruction to stop, not a way to inspect whether the generation succeeded. This text-event iterator has no separate return payload: `return()` resolves with `{ done: true, value: undefined }` and ignores extra JavaScript arguments. Without explicit close, caller abort and operation failure reject the oldest pending next call (or the next call made if none are pending) with the original reason, including falsy values. All remaining pending and future calls return done. Terminal settlement removes the caller abort listener even if the consumer never calls next again. A transport that ignores abort may continue its own work after the library settles, including a custom reader whose read or cancel promise never settles. The iterator abandons the blocked read on abort, requests cancellation and attempts to release the reader lock without waiting for arbitrary transport promises. The library cannot forcibly stop arbitrary custom code or guarantee that a nonconforming transport releases its own resources.
+
+The total deadline is the fallback for an abandoned iterator (120,000 ms by default). A stalled consumer may retain an open connection and, in Node.js, referenced deadline timers can keep the process alive until the operation settles. Use an appropriate total timeout and explicitly close or abort unused iterators. Close manually if not using for-await. No reset or retry is started after cancellation wins. The synchronous callback API is not converted into an awaitable callback contract.
 
 ## Endpoint handling
 

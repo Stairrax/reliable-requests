@@ -14,6 +14,7 @@
     "test:ollama:recovery": "node examples/verify-ollama-recovery.mjs",
     "test:ollama:stress": "node examples/verify-ollama-stress.mjs",
     "test:model:stress": "node --expose-gc examples/verify-model-stress.mjs",
+    "test:stream-chat:stress": "node --expose-gc scripts/verify-stream-chat-stress.mjs",
     "test:package": "node scripts/verify-package.mjs",
     "check": "npm test && npm run test:package",
     "test:model:recovery": "node examples/verify-model-recovery.mjs"
