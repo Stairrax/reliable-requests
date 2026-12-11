@@ -2,6 +2,9 @@
 
 ## Unreleased (planned 0.4.0)
 
+- Add streamChat, a lazy single-use async event iterator with bounded library-side handoff, FIFO next requests, exact abort reasons and explicit return/throw cleanup. Preserve the synchronous callback contract and shared recovery logic.
+- Pause iterator idle clocks during batch delivery while retaining the total deadline; add regression, HTTP, package, browser and resource diagnostics.
+
 - Add collectText, a Promise<string> convenience API that uses the same stream recovery, discards partial generations on reset and preserves exact terminal errors and cancellation reasons.
 - Document the 0.x versioning policy, historical compatibility evidence and focused local-stream use cases.
 
