@@ -63,6 +63,39 @@ const answer = await collectText({
 
 Only the final successful generation is returned; each reset discards the previous partial text. A valid completion without text returns an empty string. A terminal failure rejects with the original error or cancellation reason, without adding properties or returning partial text. Completion metadata (including a length-limited finish reason) is not returned: use streamLocalChat when that matters. The helper accumulates the complete answer in memory; for very long outputs, use the event API and set suitable server-side output limits.
 
+## Consume events with for-await (upcoming 0.4.0)
+
+Use `streamChat` for asynchronous consumption. It accepts the same options as `streamLocalChat` except `onEvent`. It is not available in npm 0.3.1.
+
+```js
+import { streamChat } from 'reliable-requests';
+
+const controller = new AbortController();
+let shown = '';
+
+for await (const event of streamChat({
+  endpoint: 'http://localhost:11434',
+  protocol: 'ollama',
+  model: 'qwen2.5:0.5b',
+  messages: [{ role: 'user', content: 'Explain recursion simply.' }],
+  signal: controller.signal,
+})) {
+  if (event.type === 'reset') shown = '';
+  if (event.type === 'delta') shown += event.text;
+  if (event.type === 'done') console.log(event.finishReason);
+}
+```
+
+An early break automatically closes the iterator. If driving it manually, use `await iterator.return()` when stopping. Use the caller controller to cancel from outside the loop. The total deadline includes consumer wait time; the idle clock is paused during blocked batch delivery. Read the [iterator contract](STREAM_CONTRACT.md#async-iterator-contract-upcoming-040) for details.
+
+To exercise the synthetic iterator resource diagnostics from a repository checkout:
+
+```bash
+node --expose-gc scripts/verify-stream-chat-stress.mjs
+```
+
+The script verifies one million deltas, 10,000 start/return cycles and cancellation of 150 parallel mock streams. It records heap/RSS observations, not a proof of leak freedom or live-model compatibility.
+
 ## Local model streams
 
 `streamLocalChat` is the distinctive part of this project: it can restart a **text-only** local-model stream after a partial answer. Before the next attempt it emits `reset`, so the caller replaces the old answer instead of appending a second generation to it. It works with any model name served by Ollama's native chat API or an OpenAI-compatible chat-completions endpoint (for example, LM Studio or llama.cpp). The model does not need to be Qwen.
