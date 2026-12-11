@@ -96,6 +96,76 @@ node --expose-gc scripts/verify-stream-chat-stress.mjs
 
 The script verifies one million deltas, 10,000 start/return cycles and cancellation of 150 parallel mock streams. It records heap/RSS observations, not a proof of leak freedom or live-model compatibility.
 
+## React integration (upcoming 0.4.0)
+
+This example uses React in the consuming application; the library itself has no React dependency. Run a local model and configure its permitted browser origin first.
+
+```jsx
+import { useEffect, useState } from 'react';
+import { streamChat } from 'reliable-requests';
+
+export function LocalAnswer({ endpoint, model, prompt }) {
+  const [answer, setAnswer] = useState('');
+  const [status, setStatus] = useState('idle');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setAnswer('');
+    setStatus('streaming');
+
+    async function generate() {
+      try {
+        for await (const event of streamChat({
+          endpoint, protocol: 'ollama', model,
+          messages: [{ role: 'user', content: prompt }],
+          signal: controller.signal,
+          retries: 1,
+        })) {
+          if (controller.signal.aborted) break;
+          if (event.type === 'reset') setAnswer('');
+          if (event.type === 'delta') setAnswer(previous => previous + event.text);
+          if (event.type === 'done') setStatus('completed');
+        }
+      } catch {
+        if (!controller.signal.aborted) setStatus('failed');
+      }
+    }
+
+    void generate();
+    return () => controller.abort();
+  }, [endpoint, model, prompt]);
+
+  return <section><p>{status}</p><pre>{answer}</pre></section>;
+}
+```
+
+The cleanup aborts the old operation on unmount or changed inputs. Reset replaces the previous text; functional state updates append deltas in order. React Strict Mode may start and clean up effects twice in development. Cancellation is not a guarantee that a model server stops compute immediately. For a manually submitted prompt, start generation only after submission, not on every keystroke. Render model output as text rather than injecting HTML.
+
+### Browser access and remote servers
+
+Use the model server's explicit origin allowlist for a local browser application. A successful OPTIONS request does not guarantee that the actual streamed response passes CORS. See the [CORS diagnostics](MODEL_COMPATIBILITY.md#browser-cors-diagnostics). Do not disable browser security or expose an unauthenticated local server publicly.
+
+For a remote service, keep provider credentials on your trusted backend. Use authentication, fixed upstream destinations, request limits, cancellation forwarding and streaming responses without proxy buffering. Do not build an open URL-forwarding proxy. Remote model retries require explicit opt-in because a new attempt can consume resources or incur charges:
+
+```js
+await streamLocalChat({
+  endpoint: trustedEndpoint,
+  protocol: 'openai',
+  model: configuredModel,
+  messages,
+  headers: { Authorization: 'Bearer ' + serverSideToken },
+  retries: 0,
+  signal,
+  onEvent: handleEvent,
+});
+```
+
+Run this credential-bearing example on the backend, not in browser JavaScript. Set retries to a positive number with allowRemoteRetries: true only if repeat generation and its costs are acceptable.
+
+### Migrate from npm 0.3.1
+
+The upcoming 0.4.0 retains the callback signature. Keep processing reset before the next attempt's text. Review the [migration notes](../CHANGELOG.md#migration-from-031) for changes to HTTP error body ownership, exact abort reasons and endpoint validation. Choose collectText only when live updates and completion metadata are unnecessary; use streamChat when asynchronous consumption is useful. Neither helper is available in the published 0.3.1 package.
+
 ## Local model streams
 
 `streamLocalChat` is the distinctive part of this project: it can restart a **text-only** local-model stream after a partial answer. Before the next attempt it emits `reset`, so the caller replaces the old answer instead of appending a second generation to it. It works with any model name served by Ollama's native chat API or an OpenAI-compatible chat-completions endpoint (for example, LM Studio or llama.cpp). The model does not need to be Qwen.
