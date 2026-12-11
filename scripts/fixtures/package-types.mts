@@ -1,5 +1,5 @@
 import {
-  reliableRequest, streamLocalChat, collectText, createStreamMetrics,
+  reliableRequest, streamLocalChat, collectText, streamChat, createStreamMetrics,
   HttpError, RequestTimeoutError, StreamInterruptedError, ModelRedirectError,
   UnsupportedModelOutputError, InvalidStreamEventError,
   StreamLineTooLongError, StreamEventTooLongError, StreamTimeoutError, type StreamTimeoutPhase,
@@ -61,3 +61,10 @@ const openaiParams: import('reliable-requests').OpenAIRequestParams = { temperat
 const openaiResult: StreamResult = await streamLocalChat({ endpoint: 'http://localhost', model: 'fixture', messages: [], requestParams: openaiParams, onEvent() {} });
 
 const collected: string = await collectText({ endpoint: 'http://localhost', model: 'fixture', messages: [], requestParams: openaiParams, signal: new AbortController().signal });
+
+const iterator: import('reliable-requests').StreamEventIterator = streamChat({ endpoint: 'http://localhost', model: 'fixture', messages: [] });
+for await (const item of iterator) {
+  const event: StreamEvent = item;
+  if (event.type === 'delta') { const delta: string = event.text; }
+}
+const closed: IteratorResult<StreamEvent, undefined> = await iterator.return();
