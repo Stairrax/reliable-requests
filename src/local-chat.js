@@ -53,6 +53,28 @@ const DEFAULT_MAX_LINE_CHARS = 262_144;
 const HARD_MAX_LINE_CHARS = 4_194_304;
 const MAX_DECODE_CHUNK_BYTES = 16 * 1024;
 
+export const asyncDelivery = Symbol('asyncDelivery');
+
+function waitForDelivery(deliver, event, signal) {
+  return new Promise((resolve, reject) => {
+    const finish = (settle, value) => {
+      signal.removeEventListener('abort', onAbort);
+      settle(value);
+    };
+    const onAbort = () => finish(reject, signal.reason);
+    if (signal.aborted) return onAbort();
+    signal.addEventListener('abort', onAbort, { once: true });
+    try {
+      Promise.resolve(deliver(event, signal)).then(
+        value => finish(resolve, value),
+        error => finish(reject, error),
+      );
+    } catch (error) {
+      finish(reject, error);
+    }
+  });
+}
+
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const TOOL_FINISH_REASONS = new Set(['tool_calls', 'function_call']);
 const OPENAI_NUMBER_PARAMS = new Set([
@@ -152,6 +174,8 @@ async function readStream(response, {
   maxEventChars,
   markNetworkError,
   checkDeadline,
+  deliver,
+  onTextArrived,
 }) {
   if (!response.body) throw new StreamInterruptedError('The response has no stream');
 
@@ -171,6 +195,7 @@ async function readStream(response, {
   let complete = false;
   let sawText = false;
   let finishReason = null;
+  const batch = deliver ? [] : null;
 
   function onLine(raw) {
     checkDeadline();
@@ -181,7 +206,12 @@ async function readStream(response, {
     if (typeof event.finishReason === 'string') finishReason = event.finishReason;
     if (typeof event.content === 'string' && event.content) {
       sawText = true;
-      onText(event.content);
+      if (deliver) {
+        onTextArrived();
+        batch.push(event.content);
+      } else {
+        onText(event.content);
+      }
     }
     if (event.done) {
       complete = true;
@@ -192,6 +222,19 @@ async function readStream(response, {
   const parser = protocol === 'openai'
     ? createSseParser({ maxLineChars, maxEventChars, onData: onLine })
     : createLineParser({ maxLineChars, onLine });
+
+  const parseBatch = async parse => {
+    let failed = false;
+    let failure;
+    try {
+      parse();
+    } catch (error) {
+      failed = true;
+      failure = error;
+    }
+    if (batch.length) await deliver(batch.splice(0), signal);
+    if (failed) throw failure;
+  };
 
   try {
     while (!complete) {
@@ -214,15 +257,23 @@ async function readStream(response, {
         } catch {
           throw new StreamInterruptedError('The model stream ended in an incomplete UTF-8 character');
         }
-        parser.push(trailing);
-        parser.finish(protocol === 'ollama');
+        if (deliver) {
+          await parseBatch(() => {
+            parser.push(trailing);
+            parser.finish(protocol === 'ollama');
+          });
+        } else {
+          parser.push(trailing);
+          parser.finish(protocol === 'ollama');
+        }
         break;
       }
 
       for (let offset = 0; offset < value.byteLength && !complete; offset += MAX_DECODE_CHUNK_BYTES) {
         checkDeadline();
         const bytes = value.subarray(offset, offset + MAX_DECODE_CHUNK_BYTES);
-        parser.push(decode(bytes, { stream: true }));
+        if (deliver) await parseBatch(() => parser.push(decode(bytes, { stream: true })));
+        else parser.push(decode(bytes, { stream: true }));
       }
     }
 
@@ -271,6 +322,7 @@ export async function streamLocalChat({
   errorBodyTimeoutMs = DEFAULT_ERROR_BODY_TIMEOUT_MS,
   signal,
   onEvent,
+  [asyncDelivery]: deliverEvent,
   headers,
   fetchImpl = globalThis.fetch,
   shouldRetryError = defaultShouldRetryError,
@@ -376,6 +428,15 @@ export async function streamLocalChat({
       if (phaseFailure) throw phaseFailure;
     }
   };
+  const suspendPhase = () => {
+    const remaining = phaseDeadline === null ? null : phaseDeadline - performance.now();
+    clearPhase();
+    return () => {
+      if (remaining === null || controller.signal.aborted) return;
+      phaseDeadline = performance.now() + remaining;
+      phaseTimer = setTimeout(expirePhase, Math.max(0, Math.ceil(remaining)));
+    };
+  };
   let callbackFailed = false;
   const emit = event => {
     checkDeadline();
@@ -386,12 +447,25 @@ export async function streamLocalChat({
       throw error;
     }
   };
+  const emitAsync = async (event, deliverySignal = controller.signal) => {
+    checkDeadline();
+    try {
+      await waitForDelivery(deliverEvent, event, deliverySignal);
+    } catch (error) {
+      if (controller.signal.aborted) checkDeadline();
+      if (!deliverySignal.aborted) callbackFailed = true;
+      throw error;
+    }
+    checkDeadline();
+  };
   try {
     for (let attempt = 1; attempt <= retries + 1; attempt++) {
       checkDeadline();
       let partial = false;
       let networkPhase = null;
-      emit({ type: 'attempt', attempt });
+      if (deliverEvent) await emitAsync({ type: 'attempt', attempt });
+      else emit({ type: 'attempt', attempt });
+      let readTask;
       try {
         checkDeadline();
         armPhase('first-text', firstTextTimeoutMs);
@@ -419,27 +493,45 @@ export async function streamLocalChat({
             }
             return response;
           },
-          consume: (response, readSignal) => readStream(response, {
-            protocol,
-            signal: readSignal,
-            maxLineChars,
-            maxEventChars,
-            checkDeadline,
-            markNetworkError: phase => { networkPhase = phase; },
-            onText(text) {
-              checkDeadline();
-              armPhase('idle', idleTimeoutMs);
-              partial = true;
-              emit({ type: 'delta', attempt, text });
-            },
-          }),
+          consume: (response, readSignal) => {
+            readTask = readStream(response, {
+              protocol,
+              signal: readSignal,
+              maxLineChars,
+              maxEventChars,
+              checkDeadline,
+              markNetworkError: phase => { networkPhase = phase; },
+              onText(text) {
+                checkDeadline();
+                armPhase('idle', idleTimeoutMs);
+                partial = true;
+                emit({ type: 'delta', attempt, text });
+              },
+              onTextArrived: deliverEvent ? () => armPhase('idle', idleTimeoutMs) : undefined,
+              deliver: deliverEvent ? async (texts, readSignal) => {
+                checkDeadline();
+                const resume = suspendPhase();
+                try {
+                  for (const text of texts) {
+                    partial = true;
+                    await emitAsync({ type: 'delta', attempt, text }, readSignal);
+                  }
+                } finally {
+                  resume();
+                }
+              } : undefined,
+            });
+            return readTask;
+          },
         });
         checkDeadline();
         clearPhase();
         const completion = finishReason === null ? {} : { finishReason };
-        emit({ type: 'done', attempt, ...completion });
+        if (deliverEvent) await emitAsync({ type: 'done', attempt, ...completion });
+        else emit({ type: 'done', attempt, ...completion });
         return { attempts: attempt, ...completion };
       } catch (error) {
+        if (deliverEvent && readTask) await readTask.catch(() => {});
         try {
           if (callbackFailed) throw error;
           if (callerCancelled) throw signal.reason;
@@ -462,7 +554,8 @@ export async function streamLocalChat({
         if (delayMs === null) {
           throw new RequestTimeoutError(timeoutMs, 'Retry delay cannot fit within the ' + timeoutMs + ' ms total timeout');
         }
-        emit({ type: 'retry', attempt, error, partial, delayMs });
+        if (deliverEvent) await emitAsync({ type: 'retry', attempt, error, partial, delayMs });
+        else emit({ type: 'retry', attempt, error, partial, delayMs });
         checkDeadline();
         try {
           await pause(delayMs, controller.signal);
@@ -472,7 +565,10 @@ export async function streamLocalChat({
           throw waitError;
         }
         checkDeadline();
-        if (partial) emit({ type: 'reset', attempt: attempt + 1 });
+        if (partial) {
+          if (deliverEvent) await emitAsync({ type: 'reset', attempt: attempt + 1 });
+          else emit({ type: 'reset', attempt: attempt + 1 });
+        }
       }
     }
   } finally {
