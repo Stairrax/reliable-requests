@@ -87,6 +87,17 @@ export type CollectTextOptions = Omit<StreamLocalChatOptions, 'onEvent'> & { onE
 
 export function collectText(options: CollectTextOptions): Promise<string>;
 
+export type StreamChatOptions = Omit<StreamLocalChatOptions, 'onEvent'> & { onEvent?: never };
+
+export interface StreamEventIterator extends AsyncIterator<StreamEvent, undefined, undefined> {
+  [Symbol.asyncIterator](): StreamEventIterator;
+  next(): Promise<IteratorResult<StreamEvent, undefined>>;
+  return(): Promise<IteratorResult<StreamEvent, undefined>>;
+  throw(reason?: unknown): Promise<IteratorResult<StreamEvent, undefined>>;
+}
+
+export function streamChat(options: StreamChatOptions): StreamEventIterator;
+
 export interface StreamMetricsSnapshot {
   readonly attempts: number;
   readonly retries: number;
