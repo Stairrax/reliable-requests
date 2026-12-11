@@ -55,9 +55,12 @@ const MAX_DECODE_CHUNK_BYTES = 16 * 1024;
 
 export const asyncDelivery = Symbol('asyncDelivery');
 
-function waitForDelivery(deliver, event, signal) {
+function waitForAbortable(signal, operation) {
   return new Promise((resolve, reject) => {
+    let settled = false;
     const finish = (settle, value) => {
+      if (settled) return;
+      settled = true;
       signal.removeEventListener('abort', onAbort);
       settle(value);
     };
@@ -65,7 +68,7 @@ function waitForDelivery(deliver, event, signal) {
     if (signal.aborted) return onAbort();
     signal.addEventListener('abort', onAbort, { once: true });
     try {
-      Promise.resolve(deliver(event, signal)).then(
+      Promise.resolve(operation()).then(
         value => finish(resolve, value),
         error => finish(reject, error),
       );
@@ -180,7 +183,13 @@ async function readStream(response, {
   if (!response.body) throw new StreamInterruptedError('The response has no stream');
 
   const reader = response.body.getReader();
-  const cancelReader = () => { reader.cancel().catch(() => {}); };
+  const cancelReader = () => {
+    if (!deliver) {
+      reader.cancel().catch(() => {});
+      return;
+    }
+    try { Promise.resolve(reader.cancel()).catch(() => {}); } catch {}
+  };
   signal.addEventListener('abort', cancelReader, { once: true });
 
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -240,9 +249,11 @@ async function readStream(response, {
     while (!complete) {
       let chunk;
       try {
-        chunk = await reader.read();
+        chunk = deliver
+          ? await waitForAbortable(signal, () => reader.read())
+          : await reader.read();
       } catch (error) {
-        markNetworkError('read');
+        if (!deliver || !signal.aborted) markNetworkError('read');
         throw error;
       }
 
@@ -450,7 +461,7 @@ export async function streamLocalChat({
   const emitAsync = async (event, deliverySignal = controller.signal) => {
     checkDeadline();
     try {
-      await waitForDelivery(deliverEvent, event, deliverySignal);
+      await waitForAbortable(deliverySignal, () => deliverEvent(event, deliverySignal));
     } catch (error) {
       if (controller.signal.aborted) checkDeadline();
       if (!deliverySignal.aborted) callbackFailed = true;
