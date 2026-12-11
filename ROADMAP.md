@@ -45,6 +45,19 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 - [x] Keep v0.1.0 under GPL-3.0-only; current source is MIT
 - [x] Review the release PR and publish v0.2.0 to npm
 
+## Next minor release and 1.0 criteria
+
+- [x] Priority technical audit fixes (RR-01 through RR-07, RR-P3 and RR-P5)
+- [ ] Full-text convenience API and package-consumer checks
+- [ ] AsyncIterable design and implementation with bounded buffering, cancellation during pending reads, and callback contract parity
+- [ ] Scheduled real Ollama smoke and forced-recovery CI; record server version, model, commit and results
+- [ ] Frontend, CORS and migration recipes
+- [ ] Long-duration client memory and resource checks, 100+ parallel mock streams and repeated cancellation
+- [ ] Live verification of generation parameters and expanded platform/model coverage
+- [ ] Independent adopter feedback and final public API review
+
+1.0 requires documented stable contracts, no known critical/high defects in supported scenarios, passing regression/package/browser checks, recorded resource and live-model validation, and an external integration trial. Release criteria are targets, not a guarantee or promised date.
+
 ## Possible next improvements
 
 - User-selectable retry policy and per-attempt diagnostics

@@ -83,6 +83,10 @@ export interface StreamResult {
 
 export function streamLocalChat(options: StreamLocalChatOptions): Promise<StreamResult>;
 
+export type CollectTextOptions = Omit<StreamLocalChatOptions, 'onEvent'> & { onEvent?: never };
+
+export function collectText(options: CollectTextOptions): Promise<string>;
+
 export interface StreamMetricsSnapshot {
   readonly attempts: number;
   readonly retries: number;

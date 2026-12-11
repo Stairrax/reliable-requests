@@ -483,3 +483,15 @@ export async function streamLocalChat({
   }
 }
 
+export async function collectText(options) {
+  if (options?.onEvent !== undefined) throw new TypeError('collectText does not accept onEvent');
+  const chunks = [];
+  await streamLocalChat({
+    ...options,
+    onEvent(event) {
+      if (event.type === 'reset') chunks.length = 0;
+      if (event.type === 'delta') chunks.push(event.text);
+    },
+  });
+  return chunks.join('');
+}

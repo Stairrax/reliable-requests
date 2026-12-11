@@ -21,6 +21,17 @@ try {
   await page.goto(url, { waitUntil: 'load' });
   const publicExports = await page.evaluate(async () => Object.keys(await import('/index.js')));
   assert.ok(publicExports.includes('streamLocalChat'));
+  assert.ok(publicExports.includes('collectText'));
+  const collected = await page.evaluate(async () => {
+    const { collectText } = await import('/index.js');
+    return collectText({
+      endpoint: 'http://127.0.0.1:11434',
+      model: 'fixture',
+      messages: [],
+      fetchImpl: async () => new Response('data: {"choices":[{"delta":{"content":"hello"}}]}\n\ndata: [DONE]\n\n'),
+    });
+  });
+  assert.equal(collected, 'hello');
   assert.ok(publicExports.includes('reliableRequest'));
   const relativeUrlWorks = await page.evaluate(async () => {
     const { reliableRequest } = await import('/index.js');

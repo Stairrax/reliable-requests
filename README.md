@@ -4,7 +4,7 @@
 
 <strong>Recover from interrupted AI streams without mixing two different answers.</strong>
 
-A small JavaScript toolkit for resilient HTTP requests and local AI streaming.<br>
+A lightweight recovery layer for text streams from local LLMs (Ollama, LM Studio, llama.cpp).<br>
 No runtime dependencies. No telemetry. No framework required.
 
 [![npm](https://img.shields.io/npm/v/reliable-requests)](https://www.npmjs.com/package/reliable-requests)
@@ -84,7 +84,24 @@ await streamLocalChat({
 
 Replace the model name with one you have installed. For LM Studio or llama.cpp, use `protocol: 'openai'` and your server's endpoint.
 
-For ordinary HTTP requests, the package also exports `reliableRequest`:
+### 3. Get the final text only (upcoming 0.4.0)
+
+The development branch also exports `collectText` (not available in npm 0.3.1):
+
+```js
+import { collectText } from 'reliable-requests';
+
+const answer = await collectText({
+  endpoint: 'http://127.0.0.1:11434',
+  protocol: 'ollama',
+  model: 'qwen2.5:0.5b',
+  messages: [{ role: 'user', content: 'Hello!' }],
+});
+```
+
+It returns only the final successful generation, discarding partial text when a reset occurs. Use the event API for live text, partial output on failure or completion metadata.
+
+The package also exports the underlying HTTP helper `reliableRequest`:
 
 ```js
 import { reliableRequest } from 'reliable-requests';
@@ -130,15 +147,31 @@ OpenAI-compatible streams require a complete `[DONE]` event; Ollama streams requ
 
 ## Compatibility
 
-| Server | Protocol | Live streaming | Live interruption recovery |
-| --- | --- | --- | --- |
-| Ollama | NDJSON | Verified | Verified |
-| LM Studio | SSE | Verified | Verified |
-| llama.cpp | SSE | Verified | Verified |
+| Server / protocol | Recorded environment (Windows) | Streaming / forced recovery |
+| --- | --- | --- |
+| Ollama / NDJSON | 0.40.16, Qwen 2.5 0.5B | Passed in [Nov 29 manual run](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md) |
+| LM Studio / SSE | CLI commit 43d4b26 (app version not captured), Qwen 2.5 7B | Passed in [Dec 2 manual run](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) |
+| llama.cpp / SSE | 0.9.0-dev build 12212, Qwen 2.5 0.5B Q4_K_M | Passed in [Dec 2 manual run](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) |
+
+These are historical runs, not live verification of the current commit.
 
 Automated tests cover Node.js 18 and 22, both protocols and simulated browser flows in Chromium, Firefox and WebKit. On Windows, live phase-timeout checks passed on all three servers, live llama.cpp browser checks passed in Edge, Chrome, Playwright Firefox and WebKit, and bounded stress checks passed on Ollama and llama.cpp and under a reduced profile on LM Studio (the default profile timed out). These are limited observations with Qwen models, not a guarantee of compatibility with every server, browser or model.
 
 See the [November 29 live test record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md), [December 2 recovery, browser, timeout and stress results](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) and [roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) for the exact scope and remaining work.
+
+## When to use something else
+
+- General HTTP features: [Ky](https://github.com/sindresorhus/ky) or [p-retry](https://github.com/sindresorhus/p-retry) may fit better.
+- Tool calls, structured output or multi-provider orchestration: consider the provider SDK or [AI SDK](https://ai-sdk.dev/).
+- CommonJS: this package is ESM-only; use dynamic `import('reliable-requests')` in an async function.
+
+## Versioning and stability
+
+During 0.x, patches target compatible fixes; minor releases may change documented behavior. Breaking changes are called out with migration guidance. For 1.0 and later, the project intends to follow [Semantic Versioning 2.0.0](https://semver.org/): incompatible public API changes require a major version. Internal source paths are not public API.
+
+The next minor release changes error-body lifetime, cancellation reasons, URL handling and adds generation options. See [CHANGELOG](CHANGELOG.md) for migration notes. Pin a known version if you depend on current 0.x behavior. No release date or support SLA is promised.
+
+See the [roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) for 1.0 readiness criteria.
 
 ## Testing
 

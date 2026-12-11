@@ -23,6 +23,8 @@ The project supports modern browsers and Node.js 18+. It has no runtime dependen
 
 ## Reporting problems
 
+Reports and pull requests are triaged on a best-effort basis. Reproductions with a small local mock server are especially helpful. No fixed response-time SLA is promised.
+
 Include your Node/browser version, runtime, protocol, sanitized error, reproduction steps, expected behavior, and actual behavior. Use the simulation demo to reproduce a disconnect without sharing model data.
 
 Do not commit API keys, private prompts, internal endpoints, or identifying information. See [SECURITY.md](SECURITY.md).

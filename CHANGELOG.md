@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased
+## Unreleased (planned 0.4.0)
+
+- Add collectText, a Promise<string> convenience API that uses the same stream recovery, discards partial generations on reset and preserves exact terminal errors and cancellation reasons.
+- Document the 0.x versioning policy, historical compatibility evidence and focused local-stream use cases.
+
+### Migration from 0.3.1
+
+- Error responses: read the body promptly, call HttpError.discardBody(), or set errorBodyTimeoutMs: 0 if you need the previous caller-owned lifetime.
+- Cancellation: custom AbortSignal.reason values now propagate exactly; use the caller signal rather than assuming every cancellation is an AbortError.
+- Model endpoints: query parameters are now preserved and URL fragments rejected. Remove fragments from configured endpoints.
+- Default Fetch validates URL syntax and embedded credentials before retry classification. Custom transports retain their own resolution rules.
+
+### Other changes
 
 - Add optional protocol-specific generation parameters (OpenAI-compatible sampling and output limits; Ollama options and keep_alive), protecting required stream fields and reusing a single serialized payload across retries.
 - Validate default-fetch URLs before retrying while retaining browser relative URLs and custom transport URL resolution.

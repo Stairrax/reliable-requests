@@ -46,6 +46,23 @@ flowchart LR
 
 The model name shown is an example: install a model with Ollama first, or use a model already present. For OpenAI-compatible local servers, see the [real-model instructions](#test-on-a-real-model-optional). On Windows PowerShell, use the environment-variable examples in that section.
 
+## Collect a complete answer (upcoming 0.4.0)
+
+`collectText(options)` accepts the same options as `streamLocalChat` except `onEvent` and resolves to a string. This is available in the development branch, not in npm 0.3.1.
+
+```js
+import { collectText } from 'reliable-requests';
+
+const answer = await collectText({
+  endpoint: 'http://127.0.0.1:11434',
+  protocol: 'ollama',
+  model: 'qwen2.5:0.5b',
+  messages: [{ role: 'user', content: 'Hello!' }],
+});
+```
+
+Only the final successful generation is returned; each reset discards the previous partial text. A valid completion without text returns an empty string. A terminal failure rejects with the original error or cancellation reason, without adding properties or returning partial text. Completion metadata (including a length-limited finish reason) is not returned: use streamLocalChat when that matters. The helper accumulates the complete answer in memory; for very long outputs, use the event API and set suitable server-side output limits.
+
 ## Local model streams
 
 `streamLocalChat` is the distinctive part of this project: it can restart a **text-only** local-model stream after a partial answer. Before the next attempt it emits `reset`, so the caller replaces the old answer instead of appending a second generation to it. It works with any model name served by Ollama's native chat API or an OpenAI-compatible chat-completions endpoint (for example, LM Studio or llama.cpp). The model does not need to be Qwen.
