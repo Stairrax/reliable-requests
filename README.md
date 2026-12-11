@@ -86,7 +86,7 @@ Replace the model name with one you have installed. For LM Studio or llama.cpp, 
 
 ### 3. Get the final text only (upcoming 0.4.0)
 
-The development branch also exports `collectText` (not available in npm 0.3.1):
+The current main branch also exports `collectText` (not available in npm 0.3.1):
 
 ```js
 import { collectText } from 'reliable-requests';
@@ -135,6 +135,8 @@ const data = await reliableRequest('https://example.com/api/data', {
 ```
 
 Without a `consume` callback, the general HTTP wrapper's deadline ends when response headers arrive. See the [usage guide](docs/USAGE.md) for cancellation, TypeScript configuration and metrics.
+
+For React, browser CORS, remote server integration and migration examples, see the [usage guide](docs/USAGE.md). To verify the upcoming iterator against a real model, use the [live iterator checks](docs/MODEL_COMPATIBILITY.md#live-iterator-verification-upcoming-040).
 
 ## Try the demo
 
