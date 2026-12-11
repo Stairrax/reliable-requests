@@ -1,0 +1,65 @@
+name: Live Ollama
+
+on:
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/live-ollama.yml'
+      - 'examples/verify-stream-chat-model.mjs'
+      - 'examples/model-fault-proxy.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-ollama-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ollama:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OLLAMA_IMAGE: ollama/ollama:0.40.16
+      MODEL_PROTOCOL: ollama
+      MODEL_ENDPOINT: http://127.0.0.1:11434
+      MODEL_NAME: qwen2.5:0.5b
+      MODEL_TIMEOUT_MS: '180000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start pinned local server
+        run: |
+          docker pull "$OLLAMA_IMAGE"
+          docker run -d --name rr-ollama -p 127.0.0.1:11434:11434 "$OLLAMA_IMAGE"
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 2 "$MODEL_ENDPOINT/api/version" > ollama-version.json; then
+              break
+            fi
+            sleep 2
+          done
+          node -e 'const v=require("./ollama-version.json").version; if(!v) process.exit(1); console.log("MODEL_SERVER_VERSION="+v)' >> "$GITHUB_ENV"
+          docker image inspect "$OLLAMA_IMAGE" --format '{{json .RepoDigests}}'
+          docker exec rr-ollama ollama pull "$MODEL_NAME"
+          docker exec rr-ollama ollama list
+      - name: Record environment and model
+        run: |
+          git rev-parse HEAD
+          node --version
+          uname -a
+          cat ollama-version.json
+          curl -fsS --max-time 10 "$MODEL_ENDPOINT/api/tags"
+      - name: Callback smoke
+        run: npm run test:model
+      - name: Iterator, collectText, cancellation and recovery
+        run: npm run test:stream-chat:model
+      - name: Server logs on failure
+        if: failure()
+        run: docker logs --tail 200 rr-ollama || true
+      - name: Stop server
+        if: always()
+        run: docker rm -f rr-ollama || true

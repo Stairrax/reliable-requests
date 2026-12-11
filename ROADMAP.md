@@ -49,10 +49,11 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 
 - [x] Priority technical audit fixes (RR-01 through RR-07, RR-P3 and RR-P5)
 - [x] Full-text convenience API and package-consumer checks
-- [ ] AsyncIterable implementation and initial tests complete on development branch; CI and independent release review remain
-- [ ] Scheduled real Ollama smoke and forced-recovery CI; record server version, model, commit and results
-- [ ] Frontend, CORS and migration recipes
-- [ ] Long-duration client memory and resource checks, 100+ parallel mock streams and repeated cancellation
+- [x] AsyncIterable implementation, regression/package/browser CI, independent review and audit fixes merged in PR #32
+- [ ] Weekly/manual real Ollama CI and iterator verification harness implemented; first live run must be recorded
+- [x] Frontend, CORS and migration recipes
+- [x] Synthetic one-million-event, 150-parallel and 10,000 cancellation checks in CI
+- [ ] Extended live-model/network resource checks
 - [ ] Live verification of generation parameters and expanded platform/model coverage
 - [ ] Independent adopter feedback and final public API review
 
