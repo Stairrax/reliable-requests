@@ -176,9 +176,9 @@ OpenAI-compatible streams require a complete `[DONE]` event; Ollama streams requ
 | LM Studio / SSE | CLI commit 43d4b26 (app version not captured), Qwen 2.5 7B | Passed in [Dec 2 manual run](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) |
 | llama.cpp / SSE | 0.9.0-dev build 12212, Qwen 2.5 0.5B Q4_K_M | Passed in [Dec 2 manual run](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) |
 
-These are historical runs, not live verification of the current commit.
+The historical callback runs above are supplemented by the [December 18 validation record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-18.md): the pre-release async iterator and collectText passed all six live scenarios on Ollama (Linux CI), LM Studio (Windows), and a directly launched llama.cpp server (Windows), including forced TCP interruption. The separate Ollama callback smoke also passed.
 
-Automated tests cover Node.js 18 and 22, both protocols and simulated browser flows in Chromium, Firefox and WebKit. On Windows, live phase-timeout checks passed on all three servers, live llama.cpp browser checks passed in Edge, Chrome, Playwright Firefox and WebKit, and bounded stress checks passed on Ollama and llama.cpp and under a reduced profile on LM Studio (the default profile timed out). These are limited observations with Qwen models, not a guarantee of compatibility with every server, browser or model.
+Automated tests cover Node.js 18, 22 and 24, both protocols and simulated browser flows in Chromium, Firefox and WebKit. On Windows, live phase-timeout checks passed on all three servers, live llama.cpp browser checks passed in Edge, Chrome, Playwright Firefox and WebKit, and bounded stress checks passed on Ollama and llama.cpp and under a reduced profile on LM Studio (the default profile timed out). These are limited observations with Qwen models, not a guarantee of compatibility with every server, browser or model.
 
 See the [November 29 live test record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md), [December 2 recovery, browser, timeout and stress results](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) and [roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) for the exact scope and remaining work.
 
@@ -245,7 +245,8 @@ reliable-requests/
 | [Roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) | Current progress and planned improvements |
 | [Changelog](CHANGELOG.md) | Release history |
 | [Release checklist](https://github.com/Stairrax/reliable-requests/blob/main/docs/RELEASING.md) | Package release process |
-| [Live test record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md) | Recorded model compatibility checks |
+| [December 18 validation record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-18.md) | Pre-release iterator, recovery, CI and resource results |
+| [November 29 live test record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md) | Historical model compatibility checks |
 
 ## Contributing
 

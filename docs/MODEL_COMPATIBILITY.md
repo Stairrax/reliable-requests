@@ -12,6 +12,16 @@ Compatibility depends on the server's streaming protocol, not the model family. 
 
 These are limited observations, not certification of every server version or model. See [the recorded live checks](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-11-29.md), [the December 2 recovery results](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-02.md) and [the roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md). Automated fake-server checks verify both protocols and the recovery command without loading a model.
 
+## Pre-release iterator evidence (December 18, 2026)
+
+| Server | Environment | Iterator verification |
+| --- | --- | --- |
+| Ollama 0.40.16 | Linux x64, Node 22.23.5, Qwen2.5 0.5B | Six scenarios plus callback smoke passed |
+| LM Studio | Windows x64, Node 24.22.1, Qwen2.5 7B | Six scenarios passed |
+| llama.cpp (standalone) | Windows x64, Node 24.22.1, Qwen2.5 7B Q3_K_S | Six scenarios passed |
+
+All three runs used main commit `6ad8516` and included early break, caller cancellation, a fresh request and forced interruption/recovery. The Windows server versions were not recorded. The [December 18 validation record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-18.md) includes scenario timings, exact scope and outstanding coverage. These are checkout results for upcoming 0.4.0, not tests of the published 0.3.1 package.
+
 ## Additional Windows observations
 
 | Server | First-text and idle deadlines | Bounded stress workload |
@@ -71,7 +81,7 @@ $env:MODEL_PROTOCOL = 'openai'
 $env:MODEL_ENDPOINT = 'http://127.0.0.1:1234/v1'
 $env:MODEL_NAME = 'qwen2.5-7b-instruct-uncensored'
 $env:MODEL_TIMEOUT_MS = '300000'
-npm run test:model:recovery
+npm.cmd run test:model:recovery
 ```
 
 The command starts a temporary proxy on a random loopback port. It forwards the first text event, interrupts that connection, and lets the second response complete. It checks for exactly two attempts, one cut, one retry, and one reset. The server stays running. The old `test:ollama:recovery` command remains available.
@@ -92,7 +102,7 @@ PowerShell:
 $env:MODEL_PROTOCOL = 'ollama'
 $env:MODEL_ENDPOINT = 'http://127.0.0.1:11434'
 $env:MODEL_NAME = 'qwen2.5:0.5b'
-npm run test:stream-chat:model
+npm.cmd run test:stream-chat:model
 ```
 
 For LM Studio use protocol openai and endpoint http://127.0.0.1:1234/v1; for llama.cpp use its actual loopback port and exact served model ID. Set MODEL_SERVER_VERSION to the observed server version and increase MODEL_TIMEOUT_MS for slow inference. The command checks iterator completion, collectText, early break, caller cancellation, a fresh generation after cancellation and forced TCP recovery. It accepts only local HTTP endpoints at 127.0.0.1. Direct requests set a small native generation limit; the recovery proxy forwards only the minimal text payload, not generation settings.
