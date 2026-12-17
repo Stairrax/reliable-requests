@@ -53,7 +53,8 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 - [x] Weekly/manual real Ollama CI and iterator verification harness; scheduled live run recorded on December 14
 - [x] Live iterator and collectText verification on LM Studio and standalone llama.cpp on Windows; [December 18 validation record](docs/LIVE_TESTS_2026-12-18.md)
 - [x] Pre-release regression, package and synthetic/loopback recovery validation on PR #33 main
-- [ ] Prepare README demonstration and finalize release metadata; rerun CI on the exact candidate before publishing 0.4.0
+- [x] Prepare README demonstration and release metadata
+- [ ] Rerun CI on the exact release candidate and publish 0.4.0
 - [x] Frontend, CORS and migration recipes
 - [x] Synthetic one-million-event, 150-parallel and 10,000 cancellation checks in CI
 - [ ] Extended live-model/network resource checks
