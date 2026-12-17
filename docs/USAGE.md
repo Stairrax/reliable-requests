@@ -46,9 +46,9 @@ flowchart LR
 
 The model name shown is an example: install a model with Ollama first, or use a model already present. For OpenAI-compatible local servers, see the [real-model instructions](#test-on-a-real-model-optional). On Windows PowerShell, use the environment-variable examples in that section.
 
-## Collect a complete answer (upcoming 0.4.0)
+## Collect a complete answer (since 0.4.0)
 
-`collectText(options)` accepts the same options as `streamLocalChat` except `onEvent` and resolves to a string. This is available in the development branch, not in npm 0.3.1.
+`collectText(options)` accepts the same options as `streamLocalChat` except `onEvent` and resolves to a string. It is available starting with version 0.4.0.
 
 ```js
 import { collectText } from 'reliable-requests';
@@ -63,9 +63,9 @@ const answer = await collectText({
 
 Only the final successful generation is returned; each reset discards the previous partial text. A valid completion without text returns an empty string. A terminal failure rejects with the original error or cancellation reason, without adding properties or returning partial text. Completion metadata (including a length-limited finish reason) is not returned: use streamLocalChat when that matters. The helper accumulates the complete answer in memory; for very long outputs, use the event API and set suitable server-side output limits.
 
-## Consume events with for-await (upcoming 0.4.0)
+## Consume events with for-await (since 0.4.0)
 
-Use `streamChat` for asynchronous consumption. It accepts the same options as `streamLocalChat` except `onEvent`. It is not available in npm 0.3.1.
+Use `streamChat` for asynchronous consumption. It accepts the same options as `streamLocalChat` except `onEvent`. It is available starting with version 0.4.0.
 
 ```js
 import { streamChat } from 'reliable-requests';
@@ -86,7 +86,7 @@ for await (const event of streamChat({
 }
 ```
 
-An early break automatically closes the iterator. If driving it manually, use `await iterator.return()` when stopping. Use the caller controller to cancel from outside the loop. The total deadline includes consumer wait time; the idle clock is paused during blocked batch delivery. Phase timeouts do not bound a stalled consumer. An abandoned iterator can keep an HTTP connection and Node.js deadline timers alive until the total timeout (120 seconds by default); close or abort it explicitly and choose an appropriate total timeout. Read the [iterator contract](STREAM_CONTRACT.md#async-iterator-contract-upcoming-040) for details.
+An early break automatically closes the iterator. If driving it manually, use `await iterator.return()` when stopping. Use the caller controller to cancel from outside the loop. The total deadline includes consumer wait time; the idle clock is paused during blocked batch delivery. Phase timeouts do not bound a stalled consumer. An abandoned iterator can keep an HTTP connection and Node.js deadline timers alive until the total timeout (120 seconds by default); close or abort it explicitly and choose an appropriate total timeout. Read the [iterator contract](STREAM_CONTRACT.md#async-iterator-contract-since-040) for details.
 
 To exercise the synthetic iterator resource diagnostics from a repository checkout:
 
@@ -96,7 +96,7 @@ node --expose-gc scripts/verify-stream-chat-stress.mjs
 
 The script verifies one million deltas, 10,000 start/return cycles and cancellation of 150 parallel mock streams. It records heap/RSS observations, not a proof of leak freedom or live-model compatibility.
 
-## React integration (upcoming 0.4.0)
+## React integration (since 0.4.0)
 
 This example uses React in the consuming application; the library itself has no React dependency. Run a local model and configure its permitted browser origin first.
 
@@ -164,7 +164,7 @@ Run this credential-bearing example on the backend, not in browser JavaScript. S
 
 ### Migrate from npm 0.3.1
 
-The upcoming 0.4.0 retains the callback signature. Keep processing reset before the next attempt's text. Review the [migration notes](../CHANGELOG.md#migration-from-031) for changes to HTTP error body ownership, exact abort reasons and endpoint validation. Choose collectText only when live updates and completion metadata are unnecessary; use streamChat when asynchronous consumption is useful. Neither helper is available in the published 0.3.1 package.
+Version 0.4.0 retains the callback signature. Keep processing reset before the next attempt's text. Review the [migration notes](../CHANGELOG.md#migration-from-031) for changes to HTTP error body ownership, exact abort reasons and endpoint validation. Choose collectText only when live updates and completion metadata are unnecessary; use streamChat when asynchronous consumption is useful. Neither helper is available in the published 0.3.1 package.
 
 ## Local model streams
 

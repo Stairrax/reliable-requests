@@ -20,6 +20,10 @@ No runtime dependencies. No telemetry. No framework required.
 
 </div>
 
+![Browser demo: simulated interrupted response, retry, reset and successful fresh response](https://raw.githubusercontent.com/Stairrax/reliable-requests/main/docs/assets/recovery-demo.gif)
+
+*Actual browser demo in simulation mode (no model needed); frames held for readability. [Try it yourself](#try-the-demo).*
+
 ---
 
 ## Why reliable-requests?
@@ -84,9 +88,9 @@ await streamLocalChat({
 
 Replace the model name with one you have installed. For LM Studio or llama.cpp, use `protocol: 'openai'` and your server's endpoint.
 
-### 3. Get the final text only (upcoming 0.4.0)
+### 3. Get the final text only (since 0.4.0)
 
-The current main branch also exports `collectText` (not available in npm 0.3.1):
+Version 0.4.0 adds `collectText`:
 
 ```js
 import { collectText } from 'reliable-requests';
@@ -101,9 +105,9 @@ const answer = await collectText({
 
 It returns only the final successful generation, discarding partial text when a reset occurs. Use the event API for live text, partial output on failure or completion metadata.
 
-### 4. Consume an asynchronous event stream (upcoming 0.4.0)
+### 4. Consume an asynchronous event stream (since 0.4.0)
 
-`streamChat` provides the same recovery events as an async iterator. It is not available in npm 0.3.1.
+`streamChat` provides the same recovery events as an async iterator. It is available starting with version 0.4.0.
 
 ```js
 import { streamChat } from 'reliable-requests';
@@ -120,7 +124,7 @@ for await (const event of streamChat({
 }
 ```
 
-The iterator starts on its first `next()`, applies backpressure to library-side reading and cancels on early loop exit. The shared total deadline remains active during slow consumption. See the [stream contract](docs/STREAM_CONTRACT.md#async-iterator-contract-upcoming-040) for precise buffering and cancellation semantics.
+The iterator starts on its first `next()`, applies backpressure to library-side reading and cancels on early loop exit. The shared total deadline remains active during slow consumption. See the [stream contract](docs/STREAM_CONTRACT.md#async-iterator-contract-since-040) for precise buffering and cancellation semantics.
 
 The package also exports the underlying HTTP helper `reliableRequest`:
 
@@ -136,7 +140,7 @@ const data = await reliableRequest('https://example.com/api/data', {
 
 Without a `consume` callback, the general HTTP wrapper's deadline ends when response headers arrive. See the [usage guide](docs/USAGE.md) for cancellation, TypeScript configuration and metrics.
 
-For React, browser CORS, remote server integration and migration examples, see the [usage guide](docs/USAGE.md). To verify the upcoming iterator against a real model, use the [live iterator checks](docs/MODEL_COMPATIBILITY.md#live-iterator-verification-upcoming-040).
+For React, browser CORS, remote server integration and migration examples, see the [usage guide](docs/USAGE.md). To verify the async iterator against a real model, use the [live iterator checks](docs/MODEL_COMPATIBILITY.md#live-iterator-verification-since-040).
 
 ## Try the demo
 
@@ -192,7 +196,7 @@ See the [November 29 live test record](https://github.com/Stairrax/reliable-requ
 
 During 0.x, patches target compatible fixes; minor releases may change documented behavior. Breaking changes are called out with migration guidance. For 1.0 and later, the project intends to follow [Semantic Versioning 2.0.0](https://semver.org/): incompatible public API changes require a major version. Internal source paths are not public API.
 
-The next minor release changes error-body lifetime, cancellation reasons, URL handling and adds generation options. See [CHANGELOG](CHANGELOG.md) for migration notes. Pin a known version if you depend on current 0.x behavior. No release date or support SLA is promised.
+Version 0.4.0 changes error-body lifetime, cancellation reasons, URL handling and adds generation options. See [CHANGELOG](CHANGELOG.md) for migration notes. Pin a known version if you depend on current 0.x behavior. No release date or support SLA is promised.
 
 See the [roadmap](https://github.com/Stairrax/reliable-requests/blob/main/ROADMAP.md) for 1.0 readiness criteria.
 

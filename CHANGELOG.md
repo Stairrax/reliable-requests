@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (planned 0.4.0)
+## 0.4.0 — prepared 2026-12-18
 
 - Harden iterator cancellation and deadlines against nonconforming custom readers that never settle read or cancel. Clarify phase-timeout scope and explicit close semantics after independent review.
 

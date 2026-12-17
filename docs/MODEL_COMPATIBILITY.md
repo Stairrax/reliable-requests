@@ -20,7 +20,7 @@ These are limited observations, not certification of every server version or mod
 | LM Studio | Windows x64, Node 24.22.1, Qwen2.5 7B | Six scenarios passed |
 | llama.cpp (standalone) | Windows x64, Node 24.22.1, Qwen2.5 7B Q3_K_S | Six scenarios passed |
 
-All three runs used main commit `6ad8516` and included early break, caller cancellation, a fresh request and forced interruption/recovery. The Windows server versions were not recorded. The [December 18 validation record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-18.md) includes scenario timings, exact scope and outstanding coverage. These are checkout results for upcoming 0.4.0, not tests of the published 0.3.1 package.
+All three runs used main commit `6ad8516` and included early break, caller cancellation, a fresh request and forced interruption/recovery. The Windows server versions were not recorded. The [December 18 validation record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-18.md) includes scenario timings, exact scope and outstanding coverage. These are pre-release checkout results for 0.4.0, not tests of the published 0.3.1 package.
 
 ## Additional Windows observations
 
@@ -88,7 +88,7 @@ The command starts a temporary proxy on a random loopback port. It forwards the 
 
 The proxy only connects to HTTP on `127.0.0.1`, requires its generated token, rejects browser-origin requests, and forwards at most two model requests. It does not forward upstream credentials or follow redirects. This is a local development helper, not a production proxy. `MODEL_TIMEOUT_MS` covers generation and retry together; the helper does not speed up inference.
 
-## Live iterator verification (upcoming 0.4.0)
+## Live iterator verification (since 0.4.0)
 
 From a repository checkout, with a model server running locally:
 
