@@ -20,6 +20,8 @@ npm pack --dry-run
 
 `npm run check` includes existing runtime tests plus an actual archive installation in an isolated temporary application. It exercises HTTP, both stream protocols, public errors, metrics, and TypeScript consumers in NodeNext and Bundler modes. The negative type fixtures must produce their expected diagnostics. Browser CI also verifies that the public entry loads in Chromium, Firefox, and WebKit.
 
+For 0.4.0, the [December 18 validation record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-18.md) records successful regression, package, browser, synthetic resource and live iterator checks on Ollama, LM Studio and standalone llama.cpp at commit `6ad8516`. Review the remaining scope there and rerun validation for the exact release candidate. Do not treat the previous run as validation of later changes.
+
 Optional real-model runs remain documented in the usage guide. Live forced interruption with LM Studio and llama.cpp passed in the [December 2 manual runs](LIVE_TESTS_2026-12-02.md). The same record documents live llama.cpp browser checks, phase-timeout runs on all three servers and bounded stress runs (reduced workload on LM Studio). The record also includes successful preflight header captures on all three servers, with LM Studio requiring CORS to be enabled in the tested configuration. Wider browser/server/model coverage remains a separate task.
 
 ## Automated releases with npm Trusted Publishing

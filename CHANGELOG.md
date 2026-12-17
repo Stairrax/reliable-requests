@@ -9,6 +9,7 @@
 
 - Add collectText, a Promise<string> convenience API that uses the same stream recovery, discards partial generations on reset and preserves exact terminal errors and cancellation reasons.
 - Document the 0.x versioning policy, historical compatibility evidence and focused local-stream use cases.
+- Add weekly/manual live Ollama verification, a cross-protocol iterator verification command, React/CORS/migration recipes, and record successful pre-release real-model checks on Ollama, LM Studio and llama.cpp ([December 18 validation record](https://github.com/Stairrax/reliable-requests/blob/main/docs/LIVE_TESTS_2026-12-18.md)).
 
 ### Migration from 0.3.1
 

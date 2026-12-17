@@ -8,7 +8,7 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 - [x] Ollama NDJSON and OpenAI-compatible SSE text streams
 - [x] Interrupted-stream restart with explicit `reset` event
 - [x] Cancellation and clear error classes
-- [x] Node 18/22 unit and localhost HTTP fault-injection tests
+- [x] Node 18/22/24 unit and localhost HTTP fault-injection tests
 - [x] Browser demo with simulated failures
 - [x] Shared TCP fault injector and CLI for both protocols, verified against fake servers
 - [x] Document completion and retry/reset event ordering and test the stream contract
@@ -50,7 +50,10 @@ The focus is **predictable recovery for text-only local model streams**, not fas
 - [x] Priority technical audit fixes (RR-01 through RR-07, RR-P3 and RR-P5)
 - [x] Full-text convenience API and package-consumer checks
 - [x] AsyncIterable implementation, regression/package/browser CI, independent review and audit fixes merged in PR #32
-- [ ] Weekly/manual real Ollama CI and iterator verification harness implemented; first live run must be recorded
+- [x] Weekly/manual real Ollama CI and iterator verification harness; scheduled live run recorded on December 14
+- [x] Live iterator and collectText verification on LM Studio and standalone llama.cpp on Windows; [December 18 validation record](docs/LIVE_TESTS_2026-12-18.md)
+- [x] Pre-release regression, package and synthetic/loopback recovery validation on PR #33 main
+- [ ] Prepare README demonstration and finalize release metadata; rerun CI on the exact candidate before publishing 0.4.0
 - [x] Frontend, CORS and migration recipes
 - [x] Synthetic one-million-event, 150-parallel and 10,000 cancellation checks in CI
 - [ ] Extended live-model/network resource checks
